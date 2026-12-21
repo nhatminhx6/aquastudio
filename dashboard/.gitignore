@@ -1,0 +1,15 @@
+.venv/
+.env*
+*.pem
+*.key
+*credentials*
+*secrets*
+.aquaintel/
+.browsers/
+.cache/
+data/
+__pycache__/
+*.sqlite*
+.DS_Store
+node_modules/
+AquaIntel.app/
