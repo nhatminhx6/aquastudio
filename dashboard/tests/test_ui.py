@@ -3,13 +3,27 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
-from aquaintel.ui import command, Job
+from unittest.mock import Mock, patch
+from aquaintel.ui import command, Job, Handler, ICON_ASSETS
 from aquaintel.__main__ import Store
 
 
 class WebTest(unittest.TestCase):
     opts = dict(url='https://www.facebook.com/groups/demo/', limit=10, mode='public', comments=True)
+
+    def test_icon_assets(self):
+        import json
+        root = Path(__file__).resolve().parents[1] / 'aquaintel'
+        handler = Mock()
+        handler.valid.return_value = True
+        for path, mime in ICON_ASSETS.items():
+            handler.path = path
+            Handler.do_GET(handler)
+            handler.reply.assert_called_with((root / 'icons' / path[1:]).read_bytes(), mime)
+        manifest = json.loads((root / 'icons' / 'site.webmanifest').read_text())
+        self.assertEqual(manifest['name'], 'AquaIntel')
+        for icon in manifest['icons']:
+            self.assertEqual(ICON_ASSETS[icon['src']], icon['type'])
 
     def test_flags(self):
         cmd, path = command(self.opts, Path('output'))
@@ -50,6 +64,67 @@ class WebTest(unittest.TestCase):
                 self.assertNotEqual(first, job.output)
 
 class ArchiveTest(unittest.TestCase):
+    def test_merge_comments_preserves_anonymous_repeats(self):
+        from aquaintel.ui import merged_comments
+        anonymous = dict(id=None,text='Xin giá')
+        observed = [dict(comments=[anonymous,anonymous]),
+                    dict(comments=[dict(id='1',text='Xin giá'),dict(id='2',text='Chốt')])]
+        self.assertEqual(len(merged_comments(observed)),3)
+        self.assertEqual(len(merged_comments([observed[0],observed[0]])),2)
+        self.assertIsNone(merged_comments([dict(comments=None)]))
+
+    def test_accumulated_data_updates_and_preserves_snapshots(self):
+        import json
+        from aquaintel.ui import aggregate_rows, aggregate_export, exclude_posts
+        from aquaintel.native import EmbeddedJob
+        with tempfile.TemporaryDirectory() as tmp, patch('aquaintel.ui.BASE', Path(tmp)/'ui'):
+            root = Path(tmp)
+            def snapshot(key, rows):
+                folder = root/'ui'/key/'demo'/'comments'
+                store = Store(folder)
+                for row in rows:
+                    store.add(dict(row, url='https://www.facebook.com/groups/demo/posts/'+row['id']+'/'))
+                store.export()
+                store.db.close()
+                return folder
+            offer = lambda name, price, line: {'Dòng':name,'Giá gốc':price,'Dòng ghi giá':line,'Nguồn':'Bài'}
+            old = snapshot('old',[
+                dict(id='1', text='Congo 80k', collected_at='2026-12-17T01:00:00Z',
+                     reactions=9, comment_count=3, comments=[dict(id='a',text='Xin giá')],
+                     offers=[offer('Congo','80k','Congo 80k')]),
+                dict(id='2', text='Fila 150k', reactions=5),
+                dict(id='3', text='Congo 80k\nFila 150k', collected_at='2026-12-17T01:00:00Z',
+                     offers=[offer('Congo','80k','Congo 80k')]),
+            ])
+            new = snapshot('new',[
+                dict(id='1', text='Congo 90k', collected_at='2026-12-21T01:00:00Z',
+                     reactions=0, comment_count=None, comments=[dict(id='a',text='Xin giá'),dict(id='b',text='Chốt')]),
+                dict(id='3', text='Congo 80k\nFila 150k', collected_at='2026-12-21T01:00:00Z',
+                     offers=[offer('Fila','150k','Fila 150k')]),
+                dict(id='4', text='Cần mua Congo', intent='Tìm mua'),
+            ])
+            rows = {row['id']: row for row in aggregate_rows()}
+            self.assertEqual(set(rows), {'1','2','3','4'})
+            self.assertEqual(rows['1']['reactions'],0)
+            self.assertEqual(rows['1']['comment_count'],3)
+            self.assertEqual(len(rows['1']['comments']),2)
+            self.assertEqual(rows['1']['offers'][0]['Giá gốc'],'90k')
+            self.assertEqual({o['Dòng'] for o in rows['3']['offers']},{'Congo','Fila'})
+            self.assertEqual(rows['4']['intent'],'Tìm mua')
+            self.assertEqual(len(json.loads(aggregate_export(list(rows.values()),'json'))),4)
+            self.assertIn('Congo 90k',aggregate_export(list(rows.values()),'csv').decode('utf-8-sig'))
+            handler = Mock()
+            handler.valid.return_value = True
+            handler.path = '/archive/rows/*'
+            Handler.do_GET(handler)
+            self.assertEqual(len(handler.reply.call_args.args[0]),4)
+            exclude_posts(EmbeddedJob(root/'ui'), '*', ['1'])
+            self.assertEqual({r['id'] for r in aggregate_rows()},{'2','3','4'})
+            self.assertEqual(len(json.loads((old/'posts.json').read_text())),3)
+            self.assertEqual(len(json.loads((new/'posts.json').read_text())),3)
+            snapshot('future',[dict(id='1',text='Congo 95k'),dict(id='5',text='Cá neon')])
+            self.assertEqual({r['id'] for r in aggregate_rows()},{'2','3','4','5'})
+
     def test_archive_evidence_matches_source_only(self):
         from aquaintel.ui import archives, archive_rows
         import json

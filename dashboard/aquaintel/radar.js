@@ -53,7 +53,7 @@
    side.append(state,note,save,del);card.append(content,side);area.append(card)
   }
  }
- window.openRadar=()=>{if(loaded||scanning)return;loaded=true;api({action:'list'}).catch(err=>{loaded=false;showError(err)})}
+ window.openRadar=(refresh=false)=>{if((loaded&&!refresh)||scanning)return;loaded=true;api({action:'list'}).catch(err=>{loaded=false;showError(err)})}
  e('radarKeywords').oninput=searchLinks
  for(const id of ['radarQuery','radarSource','radarStatus'])e(id).oninput=render
  e('radarScan').onsubmit=async ev=>{

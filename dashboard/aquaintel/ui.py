@@ -1,6 +1,7 @@
 """Single-user loopback UI for the existing collector."""
 import argparse
 import csv
+import io
 import json
 import os
 import signal
@@ -9,17 +10,35 @@ import subprocess
 import sys
 import threading
 import uuid
+from collections import Counter, defaultdict
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .__main__ import ROOT, group, Store
-from .demand import report
+from .__main__ import ROOT, group, Store, FIELDS, cell
+from .demand import known_names, report
 from .ledger import ledger
 from .radar import radar
+from .fanpage import Fanpage
+from .video import MAX_BODY, video
 from .native import EmbeddedJob
+from . import sync as dbsync
+from .prices import quotes
+from .classification import ClassificationStore, CATEGORIES, INTENTS, content_key, offer_category, market_categories
 
 HOST = '127.0.0.1'
 BASE = ROOT / 'data' / 'ui'
+ICON_ASSETS = {
+    '/favicon.ico': 'image/x-icon',
+    '/favicon.svg': 'image/svg+xml',
+    '/favicon-16x16.png': 'image/png',
+    '/favicon-32x32.png': 'image/png',
+    '/apple-touch-icon.png': 'image/png',
+    '/android-chrome-192x192.png': 'image/png',
+    '/android-chrome-512x512.png': 'image/png',
+    '/maskable-icon-512x512.png': 'image/png',
+    '/site.webmanifest': 'application/manifest+json',
+}
 
 
 def command(options, folder):
@@ -40,11 +59,13 @@ def command(options, folder):
     return cmd, output
 
 
-def archives():
+def archives(root=None):
     """Use only local snapshots under data/, never paths from the client."""
-    root = BASE.parent
+    root = root or BASE.parent
     found = {}
-    for pattern in ('*/imports/*/posts.json', 'ui/*/*/*/posts.json', 'ui/*/*/*/public/posts.json'):
+    for pattern in ('*/imports/*/posts.json', 'ui/*/*/*/posts.json', 'ui/*/*/*/public/posts.json',
+                    '*/comments/posts.json', '*/posts/posts.json',
+                    '*/comments/public/posts.json', '*/posts/public/posts.json'):
         for path in root.glob(pattern):
             if not path.resolve().is_relative_to(root.resolve()):
                 continue
@@ -55,12 +76,12 @@ def archives():
     return dict(sorted(found.items(), key=lambda pair: (pair[1] / "posts.json").stat().st_mtime_ns, reverse=True))
 
 
-def archive_rows(folder):
+def archive_rows(folder, root=None):
     rows = json.loads((folder / 'posts.json').read_text())
     evidence, offers, market = {}, {}, {}
     if folder.parent.name == 'imports':
         import hashlib
-        for file in BASE.parent.glob('*/price_evidence.csv'):
+        for file in (root or BASE.parent).glob('*/price_evidence.csv'):
             source = file.with_name('feed.json')
             if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != folder.name:
                 continue
@@ -75,12 +96,189 @@ def archive_rows(folder):
                     for item in csv.DictReader(stream):
                         market[item['Link']] = (item['Loại tin'], item['Dòng và size'])
     for row in rows:
-        if row.get('offers'):
-            continue
-        row['offers'] = offers.get(row['url'], [])
-        row['intent'], row['product'] = market.get(row['url'], (None, None))
-        row['evidence'] = evidence.get(row['url'], [])
+        if not row.get('offers'):
+            row['offers'] = offers.get(row['url'], [])
+        if row['url'] in market:
+            row['intent'], row['product'] = market[row['url']]
+        if not row.get('evidence'):
+            row['evidence'] = evidence.get(row['url'], [])
     return rows
+
+
+def observation_time(row, fallback):
+    try:
+        stamp = datetime.fromisoformat(row.get('collected_at') or '')
+        if stamp.tzinfo:
+            return (1, stamp.timestamp(), fallback)
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return (0, fallback / 1e9, fallback)
+
+
+def merged_comments(observations):
+    """Merge IDs; retain anonymous repeats within a snapshot, not across runs."""
+    seen, result = set(), []
+    anonymous = defaultdict(list)
+    maximum = Counter()
+    identified = Counter()
+    available = False
+    for row in observations:  # newest first
+        comments = row.get('comments')
+        if comments is None:
+            continue
+        available = True
+        counts = Counter()
+        current_anonymous = defaultdict(list)
+        for comment in comments:
+            cid = comment.get('id')
+            signature = (comment.get('text'), comment.get('parent_comment_id'))
+            counts[signature] += 1
+            if cid:
+                if cid in seen:
+                    continue
+                seen.add(cid)
+                identified[signature] += 1
+                result.append(comment)
+            else:
+                current_anonymous[signature].append(comment)
+        maximum |= counts
+        for signature, items in current_anonymous.items():
+            if len(items) > len(anonymous[signature]):
+                anonymous[signature] = items
+    for signature, items in anonymous.items():
+        result.extend(items[:max(0, maximum[signature]-identified[signature])])
+    return result if available else None
+
+
+def aggregate_excluded():
+    path = BASE.parent / 'aggregate_excluded.json'
+    return set(json.loads(path.read_text())) if path.exists() else set()
+
+
+def aggregate_rows():
+    """Build a current, deduplicated view; original snapshots stay unchanged."""
+    grouped = {}
+    mirrors, hidden = dbsync.remote_index(BASE.parent)
+    excluded = aggregate_excluded() | hidden
+    def observations_by_archive():
+        for folder in archives().values():
+            yield (folder/'posts.json').stat().st_mtime_ns, archive_rows(folder)
+        for key, stamp in mirrors.items():
+            yield stamp, dbsync.remote_rows(BASE.parent,key)
+    for fallback, rows in observations_by_archive():
+        for row in rows:
+            pid = str(row['id'])
+            if pid not in excluded:
+                grouped.setdefault(pid, []).append((observation_time(row, fallback), row))
+    merged = []
+    for pid, versions in grouped.items():
+        versions.sort(key=lambda item: item[0], reverse=True)
+        observations = [row for _, row in versions]
+        row = dict(observations[0], id=pid)
+        # Use the latest known value, including a real zero. Never add counters.
+        for field in ('reactions','comment_count','shares','observed_commenters',
+                      'published_at','images'):
+            for item in observations:
+                value = item.get(field)
+                if value is not None and value != '' and value != []:
+                    row[field] = value
+                    break
+        content = next((r for r in observations if r.get('text')), None)
+        if content:
+            row.update(text=content['text'], truncated=content.get('truncated'))
+        if row.get('truncated'):
+            prefix = (row.get('text') or '').rstrip().removesuffix('Xem thêm').removesuffix('xem thêm').rstrip(' .…')
+            full = next((r for r in observations if r.get('text') and not r.get('truncated')
+                         and prefix and r['text'].startswith(prefix)
+                         and len(r['text']) > len(row.get('text') or '')), None)
+            if full:
+                row.update(text=full['text'], truncated=full.get('truncated'))
+        row['comments'] = merged_comments(observations)
+        # Preserve extracted evidence for unchanged text. Do not reuse an old
+        # offer or intent when the actual post text has changed.
+        same = [r for r in observations if r.get('text') == row.get('text')]
+        for field in ('intent','product','candidate'):
+            row[field] = next((r[field] for r in same if r.get(field)), None)
+        # Different collection filters may extract different lines of an
+        # unchanged price list. Keep them all, once per evidence line/price.
+        offers, signals = {}, {}
+        for item in same:
+            for offer in item.get('offers') or []:
+                key = (offer.get('Nguồn'), offer.get('Dòng ghi giá'), offer.get('Giá gốc'))
+                offers.setdefault(key, offer)
+            for event in item.get('signals') or []:
+                key = (event.get('name'),event.get('kind'),event.get('text'),event.get('comment'),event.get('cid'))
+                signals.setdefault(key, event)
+        row['offers'] = list(offers.values())
+        row['signals'] = list(signals.values())
+        row['evidence'] = list(dict.fromkeys(
+            e for item in same for e in item.get('evidence') or []))
+        if not row['offers'] and any(r.get('offers') for r in observations):
+            # A later unfiltered scan may contain an edited price. Extract it
+            # from the current text rather than displaying the stale quote.
+            row['offers'] = quotes(row, '', False)
+            row['evidence'] = [o['Dòng ghi giá'] for o in row['offers']]
+        if row['offers']:
+            row['product'] = ', '.join(dict.fromkeys(o['Dòng'] for o in row['offers'] if o.get('Dòng'))) or row['product']
+        merged.append((versions[0][0], row))
+    merged.sort(key=lambda item: item[0], reverse=True)
+    return [row for _, row in merged]
+
+
+def aggregate_export(rows, kind):
+    if kind == 'json':
+        return json.dumps(rows, ensure_ascii=False, indent=2).encode('utf-8')
+    stream = io.StringIO(newline='')
+    writer = csv.writer(stream)
+    fields=FIELDS+('classification','market_categories')
+    writer.writerow(fields)
+    writer.writerows([cell(json.dumps(row.get(k),ensure_ascii=False) if isinstance(row.get(k),dict) else row.get(k)) for k in fields] for row in rows)
+    return stream.getvalue().encode('utf-8-sig')
+
+
+def classification_store():
+    return ClassificationStore(BASE.parent/'classification.sqlite')
+
+
+def classify_rows(rows):
+    rows=classification_store().enrich(rows)
+    for row in rows:
+        label=row.get('classification',{})
+        row['market_categories']=market_categories(label)
+        # Extract prices from all-mode scans once a fish entity is recognized.
+        # Keep original seller units and evidence; do not turn equipment prices into fish prices.
+        original=row.get('offers') or []
+        fish_names=[e['evidence'] for e in label.get('entities',[]) if e['category']=='fish' and e.get('evidence') and e.get('method')=='rule']
+        extra=quotes(row,','.join(fish_names),True) if fish_names else []
+        offers={}
+        for offer in original+extra:
+            item=dict(offer)
+            item['category']=offer_category(item)
+            if item['category']=='fish' and 'fish' not in label.get('categories',[]):
+                item['category']='unknown'
+            offers.setdefault((item.get('Nguồn'),item.get('Dòng ghi giá'),item.get('Giá gốc')),item)
+        row['offers']=list(offers.values())
+        row['classification_key']=content_key(row)
+    return rows
+
+
+def selected_rows(job,key):
+    if key=='*': return aggregate_rows()
+    if not key: return job.state()['rows']
+    if key.startswith('mirror/'):
+        return dbsync.remote_rows(BASE.parent,key)
+    folder=archives().get(key)
+    if not folder: raise ValueError('Không tìm thấy bản lưu.')
+    return archive_rows(folder)
+
+
+def exclude_aggregate(ids):
+    if not set(ids) <= {row['id'] for row in aggregate_rows()}:
+        raise ValueError('Dữ liệu đã thay đổi. Hãy tải lại.')
+    path = BASE.parent / 'aggregate_excluded.json'
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(sorted(aggregate_excluded() | set(ids))))
+    tmp.replace(path)
 
 
 class Job:
@@ -146,7 +344,7 @@ class Job:
                 for payload, in db.execute('SELECT payload FROM posts ORDER BY rowid DESC'):
                     row = json.loads(payload)
                     state['rows'].append({k: row.get(k) for k in
-                                         ['url','text','reactions','comment_count','shares','observed_commenters','comments','truncated']})
+                                         ['id','url','text','reactions','comment_count','shares','observed_commenters','comments','truncated']})
                 state['downloads'] = not state['active'] and all(
                     (folder / f'posts.{ext}').is_file() for ext in ('csv','json'))
             except sqlite3.OperationalError:
@@ -160,6 +358,9 @@ def exclude_posts(job, key, ids):
     if not isinstance(ids, list) or not ids or not all(isinstance(i,str) for i in ids):
         raise ValueError('Chọn bài cần xóa.')
     with job.lock:
+        if key == '*':
+            exclude_aggregate(ids)
+            return
         folder = archives().get(key)
         if not folder or not (folder / 'checkpoint.sqlite').is_file():
             raise ValueError('Không tìm thấy bản lưu.')
@@ -178,6 +379,19 @@ def exclude_posts(job, key, ids):
                 job.finish('Đã xóa bài khỏi bản lưu')
         finally:
             store.db.close()
+
+
+def fish_names(job):
+    """Suggest names from the cashbook first, then collected fish posts."""
+    names = {}
+    if (BASE.parent/'cashbook.sqlite').is_file():
+        for row in ledger(BASE.parent/'cashbook.sqlite',{'action':'list'}):
+            if row['category'] == 'Cá':
+                names.setdefault(row['name'].casefold(),row['name'])
+    rows = [r for r in classify_rows(selected_rows(job,'*')) if 'fish' in r['market_categories']]
+    for label in known_names(rows).values():
+        names.setdefault(label.casefold(),label)
+    return list(names.values())[:200]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -203,28 +417,40 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == '/':
             return self.reply(Path(__file__).with_name('ui.html').read_bytes(), 'text/html; charset=utf-8')
+        if self.path in ICON_ASSETS:
+            return self.reply((Path(__file__).with_name('icons') / self.path[1:]).read_bytes(),
+                              ICON_ASSETS[self.path])
         job = self.server.job
-        if self.path in ('/ledger.js','/ledger.css','/workspace.css','/radar.js','/radar.css'):
+        if self.path in ('/sync.js','/ledger.js','/ledger.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css'):
             mime = 'text/javascript' if self.path.endswith('.js') else 'text/css'
             return self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), mime+'; charset=utf-8')
         if self.path == '/archives':
-            return self.reply(list(archives()))
+            mirrors,_ = dbsync.remote_index(BASE.parent)
+            return self.reply(list(archives()) + sorted(mirrors,key=mirrors.get,reverse=True))
         if self.path.startswith('/archive/'):
             kind, _, key = self.path[9:].partition('/')
+            if (key == '*' or key.startswith('mirror/')) and kind in ('rows','csv','json'):
+                if key != '*' and key not in dbsync.remote_index(BASE.parent)[0]:
+                    return self.send_error(404)
+                rows = classify_rows(selected_rows(job,key))
+                return self.reply(rows) if kind == 'rows' else self.reply(
+                    aggregate_export(rows, kind), 'application/octet-stream')
             folder = archives().get(key)
             if folder and kind == 'rows':
-                return self.reply(archive_rows(folder))
+                return self.reply(classify_rows(archive_rows(folder)))
             if folder and kind in ('csv','json'):
-                return self.reply((folder / ('posts.' + kind)).read_bytes(), 'application/octet-stream')
+                return self.reply(aggregate_export(classify_rows(archive_rows(folder)),kind), 'application/octet-stream')
             return self.send_error(404)
         if self.path == '/native' and self.server.secret and self.headers.get('X-Aqua') == self.server.secret:
             return self.reply(job.poll())
         if self.path == '/state':
-            return self.reply(dict(job.state(), embedded=bool(self.server.secret)))
+            state=job.state()
+            state['rows']=classify_rows(state['rows'])
+            return self.reply(dict(state, embedded=bool(self.server.secret),syncStamp=dbsync.stamp(BASE.parent)))
         if self.path in ('/posts.csv','/posts.json') and job.output and not job.proc:
             file = job.output / self.path[1:]
             if file.is_file():
-                return self.reply(file.read_bytes(), 'application/octet-stream')
+                return self.reply(aggregate_export(classify_rows(job.state()['rows']),self.path.rsplit('.',1)[1]), 'application/octet-stream')
         self.send_error(404)
 
     def do_POST(self):
@@ -235,33 +461,52 @@ class Handler(BaseHTTPRequestHandler):
         job = self.server.job
         try:
             size = int(self.headers.get('Content-Length',0))
-            if not 0 < size <= (4000000 if worker else 8192):
+            if not 0 < size <= (4000000 if worker else MAX_BODY if self.path == '/video' else 8192):
                 raise ValueError('Yêu cầu không hợp lệ.')
             body = json.loads(self.rfile.read(size))
             if worker:
                 job.batch(body)
                 return self.reply(job.poll())
+            if self.path == '/db-sync' and self.server.secret:
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(self.server.sync_service.handle(body))
+            if self.path == '/fanpage' and self.server.secret:
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(self.server.fanpage.handle(body))
             if self.path == '/radar':
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu Radar không hợp lệ.')
                 return self.reply(radar(BASE.parent/'radar.sqlite',body))
+            if self.path == '/video':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu video không hợp lệ.')
+                if body.get('action') == 'names':
+                    return self.reply(fish_names(job))
+                return self.reply(video(BASE.parent/'video.sqlite',body))
             if self.path == '/ledger':
                 if not isinstance(body,dict):
                     raise ValueError('Giao dịch không hợp lệ.')
                 return self.reply(ledger(BASE.parent/'cashbook.sqlite',body))
             if self.path == '/demand':
-                key=body['key']
-                folders=archives()
-                if key == '*':
-                    selected=folders.values()
-                elif key in folders:
-                    selected=[folders[key]]
-                elif not key:
-                    selected=[]
-                else:
-                    raise ValueError('Không tìm thấy bản lưu.')
-                rows=[row for folder in selected for row in archive_rows(folder)] if key else job.state()['rows']
+                rows=classify_rows(selected_rows(job,body['key']))
+                rows=[dict(r,offers=[o for o in r.get('offers',[]) if o.get('category')=='fish'])
+                      for r in rows if 'fish' in r['market_categories']]
                 return self.reply(report(rows,body['keywords'],body['days']))
+            if self.path == '/classification':
+                row=next((r for r in selected_rows(job,body['key']) if str(r.get('id'))==str(body['id'])),None)
+                if not row or content_key(row)!=body.get('content_hash'):
+                    raise ValueError('Nội dung đã thay đổi. Tải lại bài.')
+                store=classification_store()
+                action=body.get('action','save')
+                if action=='reset': label=store.reset(row)
+                elif action=='ai':
+                    from .classification.ai import classify_ai
+                    label=store.save(row,classify_ai(row,body.get('api_key','')),'ai')
+                elif action=='save': label=store.save(row,body['classification'])
+                else: raise ValueError('Hành động không hợp lệ.')
+                return self.reply(label)
             if self.path == '/exclude':
                 exclude_posts(job, body['key'], body['ids'])
                 return self.reply({'ok': True})
@@ -270,13 +515,17 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/stop':
                 job.stop()
 
+            elif self.path == '/schedule':
+                job.schedule(body)
             elif self.path in ('/start','/resume'):
                 job.start(body, self.path == '/resume')
             else:
                 return self.send_error(404)
         except (ValueError, TypeError, KeyError, OSError, sqlite3.Error, argparse.ArgumentTypeError) as e:
             return self.reply(dict(error=str(e)), code=400)
-        self.reply(dict(job.state(), embedded=True))
+        state=job.state()
+        state['rows']=classify_rows(state['rows'])
+        self.reply(dict(state, embedded=True,syncStamp=dbsync.stamp(BASE.parent)))
 
 
 if __name__ == '__main__':
@@ -284,6 +533,11 @@ if __name__ == '__main__':
     with ThreadingHTTPServer((HOST,int(os.getenv('AQUA_UI_PORT','8766'))),Handler) as server:
         server.secret = os.environ.get('AQUA_NATIVE_SECRET')
         server.job = EmbeddedJob(BASE) if server.secret else Job()
+        if server.secret:
+            server.sync_service = dbsync.Service(BASE.parent)
+            threading.Thread(target=server.sync_service.loop,daemon=True).start()
+            server.fanpage = Fanpage(BASE.parent/'fanpage.sqlite')
+            threading.Thread(target=server.fanpage.loop,daemon=True).start()
         print(f'AquaIntel  http://127.0.0.1:{server.server_port}', flush=True)
         try:
             server.serve_forever()

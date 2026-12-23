@@ -2,7 +2,7 @@
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
-from .prices import PRICE, SIZE, fold, terms, quotes
+from .prices import PRICE, SIZE, UNKNOWN_FISH, fold, terms, quotes
 
 VN = timezone(timedelta(hours=7))
 BUY, TAKE, STOCK, SHIP, ASK, INFO, SELL = (
@@ -102,6 +102,13 @@ def signals(row, names):
 def prepare(row, keywords, discover):
     names=catalog(keywords)
     guess=candidate(row.get('text') or '') if discover else None
+    if not names and not discover:
+        # Infer tentative labels from each post/comment, never from a fixed fish list.
+        labels = [o['Dòng'] for o in quotes(row, '', True)]
+        texts = [row.get('text')] + [c.get('text') for c in row.get('comments') or []]
+        labels.extend(candidate(line) for text in texts for line in (text or '').splitlines())
+        names = {fold(label): label for label in labels
+                 if label and label != UNKNOWN_FISH and len(label) >= 2}
     events=signals(row,names) if names and not discover else []
     if not events and not guess:
         return False
@@ -113,7 +120,7 @@ def prepare(row, keywords, discover):
         row['intent']=BUY
     elif SELL in kinds:
         row['intent']='Có dấu hiệu chào hàng'
-        row['offers']=quotes(row,','.join(names),False)
+        row['offers']=quotes(row,','.join(names) if keywords else '',False)
         row['evidence']=[o['Dòng ghi giá'] for o in row['offers']]
     return True
 
@@ -135,7 +142,7 @@ def known_names(rows):
     names={}
     for label in sorted(labels,key=lambda x:(len(x),x)):
         key=fold(label.strip())
-        if key.startswith('theo ngu canh ') or len(key)<2 or GEAR.search(label):
+        if key == fold(UNKNOWN_FISH) or key.startswith('theo ngu canh ') or len(key)<2 or GEAR.search(label):
             continue
         if not any(key.startswith(n+' ') for n in names):
             names[key]=label

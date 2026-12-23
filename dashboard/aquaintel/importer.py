@@ -1,4 +1,5 @@
 """Import the compact Facebook feed captured by the integrated browser."""
+from __future__ import annotations
 import hashlib
 import json
 import re

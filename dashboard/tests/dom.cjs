@@ -67,3 +67,18 @@ test('embedded collector reads a group card and pauses at login',async()=>{
   loc.pathname='/login/'
   assert.equal(scan(loc).login,true)
 })
+test('embedded collector descends into feed wrappers and scrolls nested container',()=>{
+  const fs=require('node:fs')
+  const script=fs.readFileSync('aquaintel/dom.cjs','utf8').split('module.exports')[0]+'\n'+fs.readFileSync('macos/scan.js','utf8')
+  const scan=new Function('location','document','window','getComputedStyle','innerHeight','scrollY','seen','group','comments','tries','limit',script)
+  const loc=new URL('https://www.facebook.com/groups/demo/')
+  const node=(ids,children=[])=>({children,getClientRects:()=>[1],getBoundingClientRect:()=>({top:0,bottom:300}),
+    querySelectorAll:q=>q==='a[href]'?ids.map(id=>({href:'/groups/demo/posts/'+id+'/'})):[]})
+  const wrapper=node(['101','102'],[node(['101']),node(['102'])])
+  const feed={children:[wrapper],scrollHeight:5000,clientHeight:600,scrollTop:0}
+  const doc={querySelectorAll:()=>[],querySelector:()=>feed}
+  const result=scan(loc,doc,{scrollBy(){throw Error('must scroll feed')}},n=>({overflowY:n===feed?'auto':'visible'}),800,0,[],'demo',true,{},100)
+  assert.deepEqual(result.rows.map(r=>r.id),['101','102'])
+  assert.equal(result.moved,true)
+  assert.equal(feed.scrollTop,510)
+})

@@ -64,3 +64,18 @@ class DemandTests(TestCase):
         fish,=result['rows']
         self.assertEqual((fish['name'],fish['buy'],fish['supply']),('Congo',1,1))
         self.assertEqual(result['dated'],0)
+
+    def test_collect_without_keywords(self):
+        with TemporaryDirectory() as root:
+            job=EmbeddedJob(Path(root)/'ui')
+            job.start(dict(url='https://www.facebook.com/groups/demo/',limit=2,comments=True,
+                           survey='demand',keywords=''))
+            job.batch(dict(token=job.poll()['token'],rows=[
+                post(1,'Cần mua 10 con Fila size 5'),
+                post(2,'Congo 120k',['Xin giá']),
+            ]))
+            rows=job.rows()
+            self.assertEqual(len(rows),2)
+            self.assertEqual(rows[0]['signals'][0]['name'],'Fila')
+            self.assertEqual(rows[0]['intent'],BUY)
+            self.assertEqual([s['kind'] for s in rows[1]['signals']],[SELL,ASK])

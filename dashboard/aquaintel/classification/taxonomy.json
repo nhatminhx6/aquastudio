@@ -1,0 +1,525 @@
+{
+  "fish": {
+    "label": "Cá cảnh",
+    "entities": {
+      "Hồng mi bóng đêm": [
+        "hong mi bong dem",
+        "fila",
+        "hmbd",
+        "filamentosus",
+        "mi bong dem",
+        "hong mi",
+        "filamentosa"
+      ],
+      "Congo": [
+        "congo",
+        "congo tetra"
+      ],
+      "Cầu vồng": [
+        "ca cau vong",
+        "cau vong",
+        "rainbowfish",
+        "melanotaenia"
+      ],
+      "Cá vàng": [
+        "ca vang",
+        "goldfish"
+      ],
+      "Cá betta": [
+        "betta",
+        "ca lia thia",
+        "ca xim",
+        "halfmoon",
+        "plakat"
+      ],
+      "Neon": [
+        "neon",
+        "cardinal tetra",
+        "neon vua"
+      ],
+      "Cá thần tiên": [
+        "than tien",
+        "angelfish"
+      ],
+      "Cá dĩa": [
+        "ca dia",
+        "discus"
+      ],
+      "Cá bảy màu": [
+        "bay mau",
+        "guppy",
+        "endlers"
+      ],
+      "Cá kiếm": [
+        "ca kiem",
+        "swordtail"
+      ],
+      "Cá mún": [
+        "ca mun",
+        "platy",
+        "molly"
+      ],
+      "Cá koi": [
+        "ca koi",
+        "koi"
+      ],
+      "Cá rồng": [
+        "ca rong",
+        "arowana"
+      ],
+      "Cá chuột": [
+        "ca chuot",
+        "corydoras",
+        "chuot panda",
+        "chuot cafe",
+        "cory"
+      ],
+      "Pleco": [
+        "pleco",
+        "ca ty ba",
+        "ca lau kieng",
+        "truc thang",
+        "ancistrus",
+        "hypancistrus",
+        "loricaria"
+      ],
+      "Bống": [
+        "bong mat tre",
+        "bong ong",
+        "ca bong"
+      ],
+      "Sóc đầu đỏ": [
+        "soc dau do",
+        "rummy nose"
+      ],
+      "Cá tam giác": [
+        "tam giac",
+        "rasbora"
+      ],
+      "Cá cánh buồm": [
+        "canh buom"
+      ],
+      "Cá sặc": [
+        "ca sac",
+        "gourami"
+      ],
+      "Cá hổ": [
+        "ca ho",
+        "datnoid"
+      ],
+      "Channa": [
+        "channa",
+        "ca loc canh",
+        "ca loc"
+      ],
+      "Cá tứ vân": [
+        "tu van",
+        "tiger barb"
+      ],
+      "Cá hồng kim": [
+        "hong kim"
+      ],
+      "Cá phượng hoàng": [
+        "phuong hoang",
+        "ramirezi",
+        "apistogramma"
+      ],
+      "Otocinclus": [
+        "otocinclus",
+        "oto"
+      ],
+      "Cá ngựa vằn": [
+        "ngua van",
+        "danio"
+      ],
+      "Cá bút chì": [
+        "but chi",
+        "pencilfish"
+      ],
+      "Tetra": [
+        "tetra",
+        "ember tetra",
+        "serpae"
+      ],
+      "Krishna": [
+        "krishna",
+        "krisna",
+        "krish",
+        "krishna ssvn"
+      ],
+      "Asiatica": [
+        "asiatica",
+        "assi",
+        "asi"
+      ],
+      "Rubro": [
+        "rubro",
+        "rubromaculata"
+      ],
+      "Tambra": [
+        "tambra",
+        "tambar",
+        "tambe"
+      ],
+      "Rohani": [
+        "rohani"
+      ],
+      "Barca": [
+        "barca"
+      ],
+      "Auranti": [
+        "auranti",
+        "aurantimaculata"
+      ],
+      "Albino": [
+        "tam abino",
+        "tam albino"
+      ],
+      "Diamond": [
+        "dai mun",
+        "diamond channa"
+      ],
+      "Ranchu": [
+        "ranchu",
+        "ran chu"
+      ],
+      "Oranda": [
+        "oranda",
+        "oran da"
+      ],
+      "Ryukin": [
+        "ryukin"
+      ],
+      "Lan thọ": [
+        "lan tho",
+        "lionhead"
+      ],
+      "Crown Pearl": [
+        "crown pearl"
+      ],
+      "Cầu vồng Boesemani": [
+        "boesemani"
+      ],
+      "Cầu vồng Praecox": [
+        "praecox"
+      ]
+    }
+  },
+  "plants": {
+    "label": "Cây thủy sinh",
+    "entities": {
+      "Bucephalandra": [
+        "buce",
+        "bucep",
+        "bucephalandra"
+      ],
+      "Mị nương": [
+        "mi nuong"
+      ],
+      "Ráy": [
+        "cay ray",
+        "anubias",
+        "ray nana",
+        "ray mini",
+        "ray",
+        "nana sing",
+        "nana singapore",
+        "white thai"
+      ],
+      "Rêu": [
+        "reu mini taiwan",
+        "reu java",
+        "weeping moss",
+        "christmas moss",
+        "moss",
+        "reu"
+      ],
+      "Dương xỉ": [
+        "duong xi",
+        "java fern",
+        "microsorum",
+        "dx indo"
+      ],
+      "Thủy dương mai": [
+        "thuy duong mai"
+      ],
+      "Sen ADA": [
+        "senada",
+        "sen ada"
+      ],
+      "Cỏ thìa": [
+        "co thia"
+      ],
+      "Trân châu": [
+        "tran chau ngoc trai",
+        "tran chau cuba",
+        "tran chau nhat"
+      ],
+      "Rotala": [
+        "rotala",
+        "hong ho diep",
+        "hong liet"
+      ],
+      "Cây tiêu thảo": [
+        "tieu thao",
+        "cryptocoryne"
+      ],
+      "Sơn liễu": [
+        "son lieu"
+      ],
+      "Cây thủy sinh": [
+        "cay thuy sinh",
+        "cay cat cam",
+        "rong duoi cho",
+        "rong la han",
+        "cay sau",
+        "cay do",
+        "beo nhat"
+      ]
+    }
+  },
+  "invertebrates": {
+    "label": "Tôm, tép, ốc",
+    "entities": {
+      "Ốc Nerita": [
+        "nerita",
+        "nerite"
+      ],
+      "Ốc Helena": [
+        "helena",
+        "oc sat thu"
+      ],
+      "Ốc cảnh": [
+        "oc canh",
+        "oc tao do",
+        "oc tao vang",
+        "oc len",
+        "oc thap"
+      ],
+      "Tép cảnh": [
+        "tep canh",
+        "tep ong",
+        "tep chang",
+        "tep yamato",
+        "tep cherry",
+        "tep do",
+        "tep vang",
+        "neocaridina",
+        "caridina"
+      ],
+      "Tôm cảnh": [
+        "tom canh",
+        "crayfish",
+        "tom hum canh"
+      ]
+    }
+  },
+  "equipment": {
+    "label": "Thiết bị",
+    "entities": {
+      "Bộ lọc": [
+        "bo loc",
+        "loc bio",
+        "loc che",
+        "loc ngoai",
+        "loc thung",
+        "loc phu",
+        "loc thac",
+        "loc tran",
+        "loc treo",
+        "loc vach",
+        "loc co san",
+        "loc inox",
+        "marine phu",
+        "loc xbl",
+        "loc xwa",
+        "loc df",
+        "xwa600",
+        "xbl 400",
+        "df700"
+      ],
+      "Đèn": [
+        "den led",
+        "den s3",
+        "den thuy sinh",
+        "den chihiros",
+        "chihiros",
+        "twinstar",
+        "week aqua",
+        "week ark",
+        "den wrgb",
+        "den",
+        "netlea",
+        "ufo hyper",
+        "t140pro",
+        "den ufo",
+        "den netlea"
+      ],
+      "CO₂": [
+        "co2",
+        "c02",
+        "binh co2",
+        "van dien",
+        "van co2",
+        "tron co2",
+        "binh tien"
+      ],
+      "Máy bơm": [
+        "may bom",
+        "bom atman",
+        "atman",
+        "bom nuoc",
+        "bom moi",
+        "bom moi tinh"
+      ],
+      "Máy sủi": [
+        "may sui",
+        "sui oxy",
+        "sui khi"
+      ],
+      "Máy sưởi": [
+        "may suoi",
+        "suoi ho",
+        "heater"
+      ],
+      "Quạt / chiller": [
+        "quat lam mat",
+        "chiller",
+        "may lam lanh"
+      ],
+      "Thiết bị khác": [
+        "phu kien",
+        "van pvc",
+        "ong in out",
+        "in out inox",
+        "skimmer",
+        "may cho an",
+        "timer",
+        "nhiet ke",
+        "may set",
+        "combo co2"
+      ]
+    }
+  },
+  "tanks": {
+    "label": "Hồ cá",
+    "entities": {
+      "Hồ kính": [
+        "ho kinh",
+        "be kinh",
+        "ho ca",
+        "be ca",
+        "ho thuy sinh",
+        "ho om",
+        "be duc",
+        "ho duc",
+        "ho sieu trong",
+        "kinh sieu trong",
+        "ho cubic",
+        "be cubic",
+        "ho xop",
+        "tank 120",
+        "tank 90",
+        "kieng sieu trong"
+      ],
+      "Chân hồ / tủ": [
+        "chan ho",
+        "chan sat",
+        "tu ho ca",
+        "tu ho",
+        "de inox",
+        "de go",
+        "chan inox"
+      ]
+    }
+  },
+  "materials": {
+    "label": "Vật liệu",
+    "entities": {
+      "Lũa": [
+        "lua",
+        "lua kst",
+        "lua kim sa tung",
+        "lua ong",
+        "lua linh sam",
+        "layout lua"
+      ],
+      "Đá": [
+        "da thuy sinh",
+        "da tiger",
+        "da da voi",
+        "da nham thach",
+        "da cuoi",
+        "da seiryu",
+        "da nui lua"
+      ],
+      "Nền / cát": [
+        "phan nen",
+        "nen gom",
+        "nen ada",
+        "cat biotope",
+        "cat trang",
+        "cat vang",
+        "cat suoi",
+        "cat nen"
+      ],
+      "Vật liệu lọc": [
+        "matrix",
+        "matrix pond",
+        "siporax",
+        "substrat pro",
+        "vat lieu loc",
+        "bong loc",
+        "su loc",
+        "nham thach"
+      ],
+      "Layout / lá khô": [
+        "layout",
+        "la biotop",
+        "la biotope",
+        "la bang kho",
+        "la kho"
+      ]
+    }
+  },
+  "consumables": {
+    "label": "Vật tư tiêu hao",
+    "entities": {
+      "Thức ăn": [
+        "thuc an",
+        "cam ca",
+        "cam inve",
+        "artemia",
+        "trun chi",
+        "trun huyet",
+        "bo bo",
+        "tubifex",
+        "hikari",
+        "trung chi",
+        "trung huyet",
+        "bobo vien"
+      ],
+      "Vi sinh": [
+        "vi sinh",
+        "seachem stability",
+        "vi sinh psb",
+        "men vi sinh",
+        "vs bot"
+      ],
+      "Thuốc / xử lý nước": [
+        "thuoc ca",
+        "thuoc tri benh",
+        "xanh methylene",
+        "prime",
+        "khu clo",
+        "khu doc",
+        "thuoc tri nam"
+      ],
+      "Phân nước": [
+        "phan nuoc",
+        "phan nhat",
+        "dinh duong thuy sinh"
+      ]
+    }
+  }
+}

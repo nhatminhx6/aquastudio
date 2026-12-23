@@ -1,0 +1,2 @@
+# Optional accelerated fuzzy matching; project runs without it.
+rapidfuzz>=3.9,<5

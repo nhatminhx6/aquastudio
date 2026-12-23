@@ -13,11 +13,13 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var dashboard: WKWebView!
     var source: WKWebView!
     var pane: NSView!
+    var video: VideoEditor?
     var script = ""
     var running = ""
     var tries = [String:Int]()
     var seenOnPage = Set<String>()
     var idle = 0
+    var stalled = 0
     var waiting = 0
     var started = Date()
     var worker: Task<Void,Never>?
@@ -115,6 +117,7 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         width=pane.widthAnchor.constraint(equalToConstant:0)
         width.isActive=true
         pane.isHidden=true
+        video=VideoEditor(web:dashboard,window:window,host:base.host!)
         dashboard.load(URLRequest(url:base))
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -206,7 +209,7 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             return
         }
         if token != running {
-            running=token;groupURL=url;idle=0;waiting=0;tries=[:];seenOnPage=[];started=Date()
+            running=token;groupURL=url;idle=0;stalled=0;waiting=0;tries=[:];seenOnPage=[];started=Date()
             manual=false;show(true);status.stringValue="Facebook · Đang tải nhóm"
             source.load(URLRequest(url:url))
             return
@@ -236,21 +239,37 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 } else {return}
             } else if let id=state["expand"] as? String {
                 tries[id,default:0]+=1
-                return
+                // Save cards read before expanding a later post.
+                reply["rows"]=state["rows"] ?? []
+                seenOnPage.formUnion(state["observed"] as? [String] ?? [])
             } else {
                 waiting=0;manual=false;status.stringValue="Facebook · Đang thu thập"
                 let before=seenOnPage.count
                 seenOnPage.formUnion(state["observed"] as? [String] ?? [])
                 idle=before==seenOnPage.count ? idle+1 : 0
+                stalled=(state["moved"] as? Bool == true || before != seenOnPage.count) ? 0 : stalled+1
                 reply["rows"]=state["rows"] ?? []
-                if idle>=14 {
-                    reply["done"]=true;reply["message"]="Không thấy thêm bài có ID xác định."
+                if stalled>=32 || idle>=64 {
+                    reply["done"]=true;reply["message"]="Facebook không tải thêm bài có ID sau khi cuộn. Đã kiểm tra \(seenOnPage.count) bài trong lượt này; bấm Tiếp tục để thử lại."
+                } else if idle>=5 {
+                    reply["message"]="Đang cuộn tìm thêm bài · đã thấy \(seenOnPage.count) ID…"
                 }
             }
         }
         _ = try await api(reply)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
+    func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        guard video?.busy==true else {return .terminateNow}
+        let alert=NSAlert()
+        alert.messageText="Đang xuất video"
+        alert.informativeText="Thoát lúc này sẽ hủy video đang xuất."
+        alert.addButton(withTitle:"Tiếp tục xuất")
+        alert.addButton(withTitle:"Thoát")
+        if alert.runModal() == .alertSecondButtonReturn {return .terminateNow}
+        window.makeKeyAndOrderFront(nil)
+        return .terminateCancel
+    }
     func applicationWillTerminate(_ notification:Notification){
         worker?.cancel()
         if server.isRunning {server.terminate()}

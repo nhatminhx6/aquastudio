@@ -1,0 +1,53 @@
+# Đồng bộ AquaIntel qua Mac mini
+
+Mỗi máy dùng kho dữ liệu cục bộ. Mac mini nhận thay đổi từ từng máy con và trả về thay đổi của các máy khác. Máy A cần gửi thay đổi thành công trước khi máy B có thể nhận ở lần đồng bộ kế tiếp.
+
+## Cài nhanh cho cặp máy đã chuẩn bị
+
+Trên Mac mini, giải nén AquaIntel-Mac-mini.zip và mở AquaIntel-Mac-mini.command. File cài riêng cho cặp máy này chứa thông tin ghép nối của Mac mini. Không đưa file vào Git hoặc chia sẻ công khai. Không cần đưa hai máy về cùng mạng lúc cài. Máy con đã được đặt đồng bộ tự động 5 phút khi chạy phiên bản AquaIntel mới.
+
+- Bộ cài tải Syncthing 2.2.0 cho macOS, kiểm tra SHA-256 và dùng Python sẵn có hoặc tải Python riêng. Chương trình cài vào ~/Library/Application Support/AquaIntelHub, đăng ký LaunchAgent com.aquastudio.aquaintel.hub và dùng kho dữ liệu dashboard đã tìm thấy. Nếu chưa có kho, vị trí mặc định là ~/Projects/personal/aquastudio/dashboard/data. Khi có nhiều kho phù hợp, bộ cài dừng để tránh ghép sai.
+- Mac mini có thể cài trước khi máy con online. Khi đồng bộ, Mac mini cần đang đăng nhập, thức và máy con đang mở AquaIntel. Hai thiết bị tự tìm kết nối trong LAN hoặc qua Internet. Khi không kết nối trực tiếp được, Syncthing có thể dùng relay. Không cần đăng nhập SSH hoặc cấu hình IP. macOS có thể hiện hộp thoại cho phép mở ứng dụng hoặc dùng mạng.
+- Chỉ thư mục trao đổi tạm được truyền giữa hai máy. Không chia sẻ nguyên thư mục data. Trạng thái đồng bộ và xung đột nằm trong tab Đồng bộ. Lần đầu mở app có thể phải đợi tìm máy. Nếu mất kết nối, app thử lại sau 5 phút. Không chạy bộ cài trung tâm trên máy con.
+- Mã đóng gói nằm trong macos/package_mini.py và macos/mini_setup.sh. Mỗi lần chạy lại bộ cài cùng cặp giữ nguyên kho hiện có. Chế độ SSH bên dưới vẫn dùng được cho máy khác.
+- Nếu hai máy đã có bản sao của cùng một sổ thu chi từ trước khi ghép, có thể phát sinh giao dịch trùng do mỗi máy gán mã riêng cho dữ liệu cũ.
+
+## Chuẩn bị cho chế độ SSH thủ công
+
+- Cài cùng phiên bản dự án và môi trường Python trong thư mục `.venv` trên từng Mac. Giữ riêng thư mục `data` của mỗi máy. Trước lần ghép nối đầu tiên, nên đóng app rồi sao lưu toàn bộ thư mục này.
+- Nếu đã chép cùng một sổ thu chi cũ sang nhiều máy trước khi có tính năng này, hãy đối chiếu trước khi bật. Mỗi giao dịch cũ nhận một mã riêng tại từng máy. Hai bản sao cũ của cùng một giao dịch sẽ được tính hai lần. Không tự gộp giao dịch chỉ vì trùng ngày, mặt hàng và số tiền.
+- Chỉ cấp SSH cho thiết bị và tài khoản tin cậy của anh. Quyền SSH của tài khoản macOS có thể rộng hơn quyền đọc dữ liệu AquaIntel. Dùng mạng riêng hoặc VPN. App không mở cổng SQLite hay đưa giao diện quản trị ra mạng.
+
+## Mac mini
+
+1. Mở AquaIntel → Đồng bộ → Trung tâm · Mac mini → Lưu cấu hình. Ghi lại đường dẫn tuyệt đối hiển thị trong app.
+2. Bật Remote Login trong phần Sharing của macOS cho tài khoản phù hợp. Thiết lập SSH bằng khóa công khai cho từng máy con. Khóa riêng ở lại máy con.
+3. Giữ máy thức, có mạng và cho phép tài khoản SSH đọc, ghi thư mục dự án. Sau khi cấu hình, app trên Mac mini có thể đóng khi chỉ nhận đồng bộ. Nếu thu thập Facebook định kỳ thì vẫn cần mở app.
+
+## Mỗi máy con
+
+1. Trong Terminal, kết nối bằng SSH tới tài khoản trên Mac mini. Ví dụ `ssh minh@mac-mini.local`. Thay địa chỉ bằng tên thực tế và kiểm tra dấu vân tay máy chủ với Mac mini trước khi tin cậy.
+2. Kiểm tra đăng nhập bằng khóa với `ssh -o BatchMode=yes -o StrictHostKeyChecking=yes minh@mac-mini.local true`. Nếu dùng khóa riêng tùy chỉnh, có thể cấu hình bí danh trong cấu hình SSH của máy con. AquaIntel dùng OpenSSH của hệ thống, không nhập mật khẩu trong app.
+3. Mở Đồng bộ → Máy con, điền địa chỉ SSH hoặc bí danh và **đường dẫn trên Mac mini**. Chọn 0 phút để chạy thủ công hoặc 1–1440 phút để chạy tự động. Lưu cấu hình, bấm Đồng bộ ngay và kiểm tra trạng thái.
+4. Mở Dữ liệu tích lũy để xem bài chung. Mỗi mục “Đồng bộ” trong danh sách bản lưu là một lượt của máy khác. Số đã gửi và nhận đếm bản ghi đồng bộ, trong đó mỗi lượt thu thập được tính là một bản ghi.
+
+Lịch đồng bộ chạy khi app máy con mở và máy thức. App kiểm tra mỗi 15 giây, tính thời gian chờ từ lần thử gần nhất. Nếu mất kết nối, tiếp tục dùng dữ liệu cục bộ rồi chạy lại hoặc đợi kỳ tiếp theo. Tắt đồng bộ giữ nguyên dữ liệu đã nhận. Sau khi ghép nối, app giữ nguyên vai trò và mã máy trung tâm. Không sao chép thư mục dữ liệu đã ghép để nhân bản máy.
+
+## Dữ liệu và xung đột
+
+| Dữ liệu | Cách xử lý |
+| --- | --- |
+| Bài và bình luận | Máy thu thập quản lý bản gốc. Máy khác xem bản sao chỉ đọc. Dữ liệu tích lũy gộp theo ID bài. Khi một lượt thay đổi, gửi lại cả lượt đó. |
+| Bài ẩn | Ẩn ở Dữ liệu tích lũy áp dụng trên tất cả máy sau đồng bộ. Xóa khỏi một lượt chỉ tác động đến lượt gốc và các bản sao của lượt đó. |
+| Phân loại | Chia sẻ nhãn thủ công và AI theo ID bài và nội dung. Mỗi máy tự tính lại nhãn quy tắc. |
+| Radar | Chia sẻ thông tin, ghi chú, trạng thái và thao tác xóa. Giữ cơ chế hết hạn hiện có. |
+| Sổ thu chi | Dùng mã riêng cho từng giao dịch. Cập nhật làm tăng phiên bản cục bộ để chặn lưu từ màn hình đã cũ. Giao dịch xóa giữ dấu xóa. |
+| Riêng từng máy | Phiên Facebook, lịch thu thập, cấu hình kết nối, khóa API, khóa SSH và các tệp vận hành. |
+
+Khi cùng sửa khác nhau kể từ lần đồng bộ trước, máy con giữ bản hiện có và lưu bản trung tâm trong mục **Cần chọn phiên bản**. Chọn bản muốn giữ, sau đó bấm Đồng bộ ngay. Nếu dữ liệu lại thay đổi, kiểm tra phiên bản mới. Các máy khác tiếp tục nhận bản trên Mac mini cho đến khi lựa chọn được gửi thành công.
+
+## Vận hành
+
+- Máy con so sánh dấu vân tay từng bản ghi với lần đồng bộ trước, gửi bảng đối chiếu và các thay đổi qua SSH. Mac mini chạy module `aquaintel.sync --serve` theo yêu cầu. Không giữ khóa SQLite trong lúc chờ mạng. Mỗi phía ghi thay đổi bằng giao dịch SQLite riêng.
+- Đồng bộ không thay thế sao lưu. Nếu app báo mất hoặc thay thế database, dừng đồng bộ và kiểm tra bản sao lưu của đúng máy. Khôi phục đồng bộ các file của cùng một thời điểm, gồm cả `sync.sqlite`, khi app đã đóng và không còn máy nào đang gửi dữ liệu.
+- Khi thử nghiệm đã mô phỏng ba kho độc lập và chạy lệnh phục vụ bằng tiến trình cục bộ. Chưa xác minh mạng, khóa SSH hay quyền truy cập thư mục trên Mac mini thật.

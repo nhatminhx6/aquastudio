@@ -67,7 +67,9 @@ python -m aquaintel import-feed --input data/20261216/feed.json --url https://ww
 
 ## Khảo sát nhu cầu
 
-Trong Thu thập, chọn Nhu cầu, nhập các dòng cá cách nhau bằng dấu phẩy. Ví dụ `Congo, Hồng mi bóng đêm, Cá cầu vồng | Rainbowfish`. Đánh dấu Lấy bình luận để đọc thêm tín hiệu. Chọn Khám phá để thu ứng viên mới và duyệt chúng trong Nhu cầu.
+**Dữ liệu tích lũy:** Tổng quan, Bảng giá, Bài viết và Nhu cầu mặc định dùng tất cả bản lưu mà app nhận diện (các lượt UI, bản nhập và bản thu thập CLI chuẩn). Gộp theo ID bài, cập nhật chỉ số theo lần thu thập gần nhất có giá trị (không cộng dồn lượt tương tác), hợp nhất bình luận đã quan sát và giữ các dòng giá của nội dung không đổi. Nếu nội dung giá thay đổi, không hiển thị lại giá cũ như giá hiện tại. Mỗi lượt vẫn được lưu riêng và chọn được ở bộ lọc Bản dữ liệu. CSV/JSON ở chế độ tích lũy xuất bản đã gộp. Nút Ẩn chỉ ẩn ID khỏi chế độ tích lũy, kể cả khi thu thập lại, không xóa các bản thu thập riêng.
+
+Trong Thu thập, tên cá là bộ lọc tùy chọn cho cả Giá cá và Nhu cầu. Để trống để tự nhận diện từ nội dung bài và bình luận (nếu bật); Giá cá vẫn chỉ lưu bài có giá rõ, kể cả giá chưa nhận diện được tên cá. Tên tự suy ra cần kiểm tra bằng chứng gốc. Để giới hạn dòng cá, nhập tên cách nhau bằng dấu phẩy, ví dụ `Congo, Hồng mi bóng đêm, Cá cầu vồng | Rainbowfish` (dấu `|` dành cho bí danh trong Nhu cầu). Chọn Khám phá để thu ứng viên mới và duyệt chúng trong Nhu cầu.
 
 Trong Nhu cầu, nhập lại tên để quét cả bản lưu cũ, hoặc để trống để tự phân tích từ tên trong bảng giá và các lượt khảo sát. Chọn Tất cả nếu bản lưu thiếu ngày đăng. Các kỳ 7/30/90 ngày dùng ngày đăng theo giờ Việt Nam. Bấm tên cá để xem từng câu, size, giá và nguồn. Số lượt chưa khử trùng theo người. Các bài dài giống hệt sau chuẩn hóa được gộp theo nội dung, bình luận thiếu ID được gộp theo bài và câu. Giá trên tin tìm mua là ngân sách đề nghị. Không dùng tỷ lệ tín hiệu/bài chào làm ước lượng doanh số.
 
@@ -86,3 +88,37 @@ Mở lại **AquaIntel.app → Khách tiềm năng**. Danh sách mặc định g
 - Database riêng `data/radar.sqlite`. Kết quả tự quét hết hạn sau 28 ngày (dọn khi gọi Radar, làm mới khi nguồn được quét lại). Dữ liệu thủ công có thể xóa ngay trong danh sách. Không ảnh hưởng Facebook/archive/cashbook. Điểm là quy tắc thử nghiệm, không phải xác suất mua. Không sử dụng LLM trả phí; chưa đánh giá precision/recall trên mẫu thật.
 
 Tài liệu adapter: [YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list), [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list). Kiểm tra quota trên Google Cloud trước khi chạy; không có lịch chạy tự động.
+
+## Trả lời khách trên Fanpage
+
+Tab **Fanpage** soạn hoặc tự gửi câu trả lời cho tin nhắn và bình luận của Page, theo bảng hàng anh nhập. Xem [docs/FANPAGE.md](docs/FANPAGE.md) để kết nối, chạy thử và đổi Page.
+
+## Phân loại thị trường
+
+Xem [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md): kiến trúc, taxonomy, quy tắc, thư viện, lưu kết quả, API, hướng dẫn duyệt nhãn và lộ trình huấn luyện. Tab Bài viết / Thu thập có nhóm sản phẩm, mục đích và sửa nhãn; Tổng quan có thống kê theo nhóm. Chọn Tất cả để lưu đầy đủ trước khi lọc. AI là lựa chọn chủ động từng bài.
+
+### Thu thập định kỳ trên Mac
+
+Trong **Thu thập**, chọn **Thu thập định kỳ**, dán 1–10 đường dẫn trang chính của nhóm Facebook, mỗi dòng một nhóm. Chọn thời gian chờ (1–10.080 phút, mặc định 60), mục tiêu, số bài tối đa **mỗi nhóm** và tùy chọn bình luận. Bấm **Bật lịch và chạy ngay**.
+
+- AquaIntel chạy từng nhóm theo thứ tự. Khi một nhóm hết bài, đạt giới hạn hoặc báo lỗi kết thúc, ứng dụng ghi kết quả và chuyển nhóm. Nếu Facebook yêu cầu đăng nhập hoặc xác minh, hãy hoàn tất trong khung Facebook để tiếp tục.
+- Sau nhóm cuối, ứng dụng chờ đủ số phút đã chọn rồi chạy lại từ đầu. Giữ máy thức và ứng dụng mở. Có thể chuyển sang tab khác. Khi mở lại app, nhóm đang dở tiếp tục từ dữ liệu đã lưu. Lịch quá hạn chạy một vòng, bỏ qua các kỳ đã lỡ.
+- Mỗi nhóm mỗi vòng có bản lưu riêng khi có bài. Mục Dữ liệu tích lũy gộp bài trùng ID. Số bài của mỗi nhóm có thể bao gồm bài đã gặp ở vòng trước.
+- Chọn **Dừng và tắt lịch** hoặc **Tắt lịch** trước khi sửa lịch hay chạy thủ công. Bài đã lưu được giữ lại.
+
+### Đồng bộ nhiều máy
+
+Mở **Đồng bộ** để chọn Mac mini làm trung tâm và cấu hình từng máy con qua SSH. Xem [hướng dẫn cài đặt, xử lý trùng sổ cũ và xung đột](docs/SYNC.md) trước lần đầu ghép nối.
+
+## Dựng video cá
+
+Mở **Dựng video** trong AquaIntel.app. Bản web 8766 không dựng được video.
+
+- **Clip:** chọn tối đa 40 video, kéo Bắt đầu / Kết thúc hoặc dừng ở khung cần cắt rồi bấm Cắt đầu / Cắt cuối tại đây. Đổi thứ tự bằng mũi tên, chỉnh tốc độ 0.5x–2x, tắt tiếng từng clip.
+- **Khung hình:** 9:16, 1:1 hoặc 16:9; cắt đầy khung hoặc giữ nguyên hình trên nền mờ. Khung 9:16 chừa chỗ cho nút của TikTok / Reels.
+- **Màu:** lưu riêng từng clip. Tám mẫu có ảnh xem trước từ chính clip, thanh Độ mạnh, chỉnh riêng đỏ / cam của cá, nền nước (đen ↔ xanh sâu), xanh của cây, và phần Chỉnh sâu. Tự cân bằng nước đo cả clip một lần nên màu không nhấp nháy. So sánh trước / sau chỉ hiện khi xem, không vào file xuất. Clip mới mặc định dùng mẫu Điện ảnh. Dự án cũ đã chỉnh màu được chuyển sang mẫu Cá rực.
+- **Chữ:** tên cá gợi ý từ sổ Nhập / Bán và bài đã thu; giá do người bán tự nhập. Có ba kiểu chữ và logo.
+- **Âm thanh:** nhạc nền tự lặp và nhỏ dần ở cuối.
+- **Xuất MP4:** H.264, cạnh ngắn 1080, 30 hình/giây. Video HDR được chuyển về SDR. Hủy giữa chừng không để lại file; không ghi đè được lên file gốc.
+
+Dự án tự lưu trong `data/video.sqlite`, chỉ gồm đường dẫn và thông số, không đồng bộ giữa các máy. Nếu di chuyển video gốc, bấm Chọn lại file. Kiểm tra bộ dựng bằng `tests/video_engine.sh` (cần Swift).

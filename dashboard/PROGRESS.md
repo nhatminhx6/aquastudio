@@ -102,3 +102,51 @@ Thay luồng nhắn trợ lý bằng AquaIntel.app. Python nhận lệnh trực 
 
 - Yêu cầu mới thay thế luồng nhắn ChatGPT. Loại bỏ AssistedJob, /deliver và ô nhập JSON. Thêm EmbeddedJob, lưu tiến độ vào SQLite, tách bản lưu theo lần chạy và chặn lô dữ liệu đến muộn sau khi dừng.
 - Đã kiểm tra cú pháp Python, tiếp tục kiểm thử kết nối WebKit.
+
+### 2026-12-21 — Phân loại thị trường (classification v1)
+- Thêm taxonomy ngành thủy sinh, classifier local đa nhóm + mục đích và nhận diện bí danh, fuzzy matching stdlib / RapidFuzz tùy chọn.
+- Cache SQLite riêng theo ID + hash nội dung, lưu nhãn sửa tay, gợi ý nhãn từ văn bản giống hệt đã duyệt; không đổi snapshot cũ.
+- Tổng quan có số bài theo từng nhóm; Thu thập/Bài viết có bộ lọc và nhãn, chi tiết bài hỗ trợ sửa/đặt lại/AI có xác nhận. Bảng giá và Nhu cầu lọc cá cảnh. CSV/JSON UI có nhãn.
+- Phân loại lại 202 bài tích lũy: 60 bài gắn cá cảnh, 55 chưa xác định tại thời điểm triển khai. Các nhóm có thể chồng lấp; số liệu chưa được xác minh thủ công.
+- API AI tùy chọn đã có adapter, chưa gọi thật. RapidFuzz chưa cài trong sandbox; spaCy/Pydantic/ML đưa vào lộ trình. Tài liệu đầy đủ: docs/CLASSIFICATION.md.
+- Kiểm thử: 36 Python (bỏ 2 test HTTP do sandbox không bind socket) và 17 Node đạt.
+- Cập nhật workspace Dữ liệu: đưa lên mục đầu tiên và làm màn mặc định, tách bảng khỏi Thu thập, bảng cuộn độc lập toàn chiều cao, mặc định 30 bài/trang, mở rộng ẩn sidebar bằng nút Toàn màn hình / Esc.
+- Classification v1.3 — rà 60 bài từng gắn nhãn cá, tách bài hỗn hợp, sửa các từ đồng dạng sau khi bỏ dấu, ưu tiên bằng chứng gốc. Đợt kiểm tra 202 bài có 52 bài riêng về cá và 2 bài hỗn hợp. Xem docs/CLASSIFICATION.md.
+
+### 2026-12-22 · Thu thập định kỳ
+
+- POST /schedule kiểm tra 1–10 nhóm và thời gian chờ. EmbeddedJob lưu thứ tự, kết quả và giờ chạy kế tiếp trong data/ui/embedded.json. Vòng lặp /native của app Mac kích hoạt kỳ mới. Mỗi nhóm dùng token và thư mục riêng. /stop hủy cả lịch.
+- Tab Thu thập hiển thị tiến độ nhóm, thông báo kết thúc, giờ chạy lại. Hướng dẫn và giới hạn vận hành trong README.md.
+- Kiểm thử bằng dữ liệu giả lập trong test_schedule.py, HTTP trong test_native.py và giao diện trong workspace.cjs. Chưa chạy 10 nhóm Facebook thật.
+
+### 2026-12-22 · Đồng bộ qua Mac mini
+
+- Thêm tab Đồng bộ, API cục bộ /db-sync và module aquaintel.sync. Mặc định tắt. Hỗ trợ chạy tay và theo chu kỳ, so sánh thay đổi hai chiều qua SSH và giải quyết xung đột ở máy con.
+- Chia sẻ bản lưu, bài ẩn, phân loại thủ công và AI, Radar, sổ thu chi. Mã thiết bị và mã giao dịch độc lập. Kiểm tra chủ sở hữu các file SQLite trước khi ghi. Hướng dẫn trong docs/SYNC.md.
+- Đã qua 53 kiểm thử Python và 22 kiểm thử Node. Dùng thư mục tạm và tiến trình cục bộ để kiểm tra giao thức. Chưa cấu hình hoặc thử SSH tới Mac mini thật.
+
+### 2026-12-22 · Ghép máy từ xa
+
+Thêm đường truyền tự động Syncthing cho LAN và Internet, giữ SSH thủ công. Đóng gói AquaIntel-Mac-mini.command trong ZIP riêng của cặp máy, ngoài Git. Máy con được cấu hình chu kỳ 5 phút. Kiểm thử 54 Python và 22 Node thành công, bao gồm hai tiến trình trao đổi qua loopback trên một Mac. Đã thử giải nén, cài vào kho tạm hai lần và kiểm tra plist. Chưa chạy LaunchAgent trên Mac mini thật hoặc kiểm tra qua hai mạng Internet.
+
+### 2026-12-22 · Dựng video
+
+- Tab #video: macos/VideoEngine.swift (ghép, màu, chữ, nhạc, xuất bằng AVFoundation + Core Image), macos/VideoEditor.swift (cầu nối WKWebView, khung xem trước native đặt trên #videoStage), aquaintel/video.js, video.css, video.py (data/video.sqlite). Xem trước và xuất dùng chung FrameCompositor.
+- build.sh tạo file chạy mới rồi mới thay file cũ, tránh ghi đè lên ứng dụng đang mở.
+- Kiểm thử: tests/video_engine.sh trên video tạo sẵn (ngang, dọc kiểu iPhone, HDR HLG), test_video.py, video.cjs. Đã chạy app trên bản sao với dữ liệu riêng: thêm clip, cắt, màu, khung, nhạc, lưu, xuất, xóa. Phần bấm chọn trong hộp Mở / Lưu của macOS chưa kiểm tra tự động. Chưa thử với video cá quay thật.
+
+### 2026-12-22 · Màu video
+
+- macos/VideoColor.swift thay bộ màu cũ (phủ một màu lên cả khung). Mỗi clip được đo một lần: trừ lớp mờ của nước theo từng kênh, cân bằng trắng theo vùng nhạt màu, bù đỏ khi đèn gần như không có đỏ. Sau đó chỉnh trong OKLab theo nhóm màu và nén vào một bảng tra 33³.
+- HDR: AVFoundation chuyển HDR sang SDR khác nhau khi phát, trích ảnh và xuất. FootageColor gắn lại nhãn BT.709 trong composition để nhận khung hình gốc, FrameCompositor tự chuyển một lần cho mọi đường. tests/video_engine.swift so từng đường, gồm cả SDR trộn HDR.
+- Thanh phát nằm dưới hình, không dùng điều khiển của AVPlayerView vì lớp phủ làm tối hình khi rê chuột.
+- Swift 6.4 với -O từng cấp thiếu 12 byte cho hàm async VideoTimeline.init, làm hỏng bộ nhớ và app có thể văng. Đã tách phần đọc file sang Footage. macos/build.sh và tests/video_engine.sh chạy tests/async_frames.py, build dừng nếu lỗi này lặp lại.
+- Mẫu màu được căn trên một clip HDR iPhone quay hồ đèn xanh tím. Chưa căn trên hồ thủy sinh, hồ biển hoặc nước vàng.
+- look chuyển từ dự án sang từng clip; video.js upgrade() đọc dự án cũ.
+
+### 2026-12-23 · Fanpage
+
+- Tab #fanpage: aquaintel/fanpage.py, fanpage.js, fanpage.css, dữ liệu riêng data/fanpage.sqlite. Đọc Messenger và bình luận Page qua Graph API v27.0 mỗi 20 giây khi mở app Mac. Soạn theo luật và bảng hàng, chưa dùng LLM. Mặc định Soạn nháp, tự gửi bắt đầu với người thử.
+- Không tự bình luận trong nhóm: Groups API đã ngừng, tự động hóa nick cá nhân dễ bị khóa.
+- Kiểm thử bằng Facebook giả lập và xem giao diện trên trình duyệt. Chưa gọi API thật, chưa thử trong WKWebView. Cần xác minh với Page thật: trường link/from của hội thoại, tin nhắn riêng theo comment_id, mã tin gửi trùng mã tin đọc, quyền Standard Access.
+- Tiếp theo: kết nối Page tập, sau đó xin Advanced Access cho Page chính thức. Hướng dẫn trong docs/FANPAGE.md.

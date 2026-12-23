@@ -50,6 +50,15 @@ class NativeTest(TestCase):
                 call('native',dict(token=call('native')['token'],rows=[dict(id='34',text='fixture')],done=True))
                 self.assertTrue(call('state')['downloads'])
                 self.assertEqual(call('posts.json')[0]['id'],'34')
+                urls = ['https://www.facebook.com/groups/a/', 'https://www.facebook.com/groups/b/']
+                plan = call('schedule', dict(urls=urls, minutes=5, limit=3, comments=True))
+                self.assertTrue(plan['schedule']['enabled'])
+                first = call('native')
+                self.assertEqual(first['url'], urls[0])
+                second = call('native', dict(token=first['token'], done=True))
+                self.assertEqual(second['url'], urls[1])
+                self.assertFalse(call('stop', {})['schedule']['enabled'])
+                self.assertEqual(call('native'), {})
             finally:
                 server.shutdown()
 
