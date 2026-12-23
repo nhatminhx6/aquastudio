@@ -19,6 +19,11 @@ class DemandTests(TestCase):
         self.assertEqual((event['kind'],event['qty'],event['size'],event['price']),(BUY,'10 con','5-6','200k'))
         self.assertEqual(signals(post(2,'Tìm HMBD'),catalog('Hồng mi bóng đêm|HMBD'))[0]['name'],'Hồng mi bóng đêm')
 
+    def test_plus_and_minus(self):
+        names=catalog('Fila')
+        for text,kind in (('E cần - 2 em fila sz 12',SELL),('Cần (-) fila 200k',SELL),('Cần + fila sz 8',BUY),('E cần (+) 2 fila',BUY)):
+            self.assertEqual([s['kind'] for s in signals(post(1,text),names)],[kind],text)
+
     def test_context(self):
         names=catalog('Congo,Fila')
         row=post(1,'Congo 200k',['Xin giá','Chốt 5 con','Cá đẹp quá','Đã chốt','Tìm Kris'])

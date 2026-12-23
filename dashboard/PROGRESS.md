@@ -141,6 +141,7 @@ Thêm đường truyền tự động Syncthing cho LAN và Internet, giữ SSH 
 - HDR: AVFoundation chuyển HDR sang SDR khác nhau khi phát, trích ảnh và xuất. FootageColor gắn lại nhãn BT.709 trong composition để nhận khung hình gốc, FrameCompositor tự chuyển một lần cho mọi đường. tests/video_engine.swift so từng đường, gồm cả SDR trộn HDR.
 - Thanh phát nằm dưới hình, không dùng điều khiển của AVPlayerView vì lớp phủ làm tối hình khi rê chuột.
 - Swift 6.4 với -O từng cấp thiếu 12 byte cho hàm async VideoTimeline.init, làm hỏng bộ nhớ và app có thể văng. Đã tách phần đọc file sang Footage. macos/build.sh và tests/video_engine.sh chạy tests/async_frames.py, build dừng nếu lỗi này lặp lại.
+- Màu cá (fish) kéo hồng do đèn tím về đỏ cam và làm đậm như phẩm màu; cá vốn đã đỏ rực không bị tối đi. Điện ảnh là mẫu mặc định cho clip mới, theo lựa chọn của chủ app.
 - Mẫu màu được căn trên một clip HDR iPhone quay hồ đèn xanh tím. Chưa căn trên hồ thủy sinh, hồ biển hoặc nước vàng.
 - look chuyển từ dự án sang từng clip; video.js upgrade() đọc dự án cũ.
 
@@ -150,3 +151,59 @@ Thêm đường truyền tự động Syncthing cho LAN và Internet, giữ SSH 
 - Không tự bình luận trong nhóm: Groups API đã ngừng, tự động hóa nick cá nhân dễ bị khóa.
 - Kiểm thử bằng Facebook giả lập và xem giao diện trên trình duyệt. Chưa gọi API thật, chưa thử trong WKWebView. Cần xác minh với Page thật: trường link/from của hội thoại, tin nhắn riêng theo comment_id, mã tin gửi trùng mã tin đọc, quyền Standard Access.
 - Tiếp theo: kết nối Page tập, sau đó xin Advanced Access cho Page chính thức. Hướng dẫn trong docs/FANPAGE.md.
+
+### 2026-12-23 · Thông báo
+
+- Tab #listener (chuông): aquaintel/listener.py, listener.js, listener.css, dữ liệu riêng data/listener.sqlite. API POST /listener, số chưa xem nằm trong /state. Không dùng thông báo macOS theo yêu cầu chủ app.
+- EmbeddedJob.on_rows chuyển mọi bài vừa quét cho bộ nghe trước khi lọc giá / nhu cầu. Watcher 15 giây kiểm tra bản đồng bộ và Radar.
+- So từ khóa có xét dấu khi người viết có gõ dấu (2 tầng khác 2 tặng). Đoán ý mua / bán theo dòng, dòng trống ý lấy theo tiêu đề phía trên.
+- Kiểm thử: test_listener.py, thử giao diện trên trình duyệt với bản sao dữ liệu và lượt quét giả lập. Chưa thử với lượt quét Facebook thật hoặc trong WKWebView. Dữ liệu hiện có chưa có tin rao dàn hồ nào để đối chiếu.
+
+### 2026-12-23 · Ngày giờ của bài
+
+- dom.cjs đọc giờ đăng từ link trên bài: nhãn ẩn aria-labelledby, aria-label và chữ. published_precision = minute / hour / day / week khi chỉ ước lượng được. ui.py thêm seen_at (lần thấy đầu tiên), không sửa bản lưu gốc.
+- 216 bài lưu trước đó đều thiếu giờ đăng.
+
+### 2026-12-23 · Quét khi cửa sổ bị che
+
+- Lượt 6 nhóm chỉ nhận 10, 0, 1, 1, 1, 1 bài vì WebKit ngừng vẽ trang khi cửa sổ bị che, Facebook không tải thêm. App.swift tắt việc này cho khung Facebook bằng SPI _setWindowOcclusionDetectionEnabled, có kiểm tra trước khi gọi.
+- Thu nhỏ hoặc ẩn app vẫn làm trang ngủ. scan.js trả paused, lượt quét chờ thay vì kết thúc.
+- Đối chiếu trên cùng nhóm thật, hai bản app riêng nằm ngoài màn hình: bản cũ 0 bài, bản mới đủ 30 bài.
+
+### 2026-12-23 · Khung Facebook chạy phía sau
+
+- Dashboard phủ lên khung Facebook. Khung giữ nguyên kích thước và không bị ẩn khi quét, vì view bị ẩn làm trang ngủ.
+- scan.js chỉ coi hộp thoại có ô mật khẩu, iframe hoặc chữ xác minh là yêu cầu đăng nhập. Trước đó mọi hộp thoại đều làm lượt quét đứng chờ.
+- Lịch thật chạy lại sau khi sửa lỗi cửa sổ bị che: hai nhóm đầu đủ 100/100 bài và đều có giờ đăng.
+
+### 2026-12-23 · Săn tin mới
+
+- native.py: options.hunt, kho ui/hunt/<nhóm>, đếm bài mới theo từng lượt, dừng sau 5 bài cũ liên tiếp. Bài đã biết được cập nhật chữ và bình luận, giữ giờ đăng đọc lần đầu.
+- Đo thật 3 nhóm lúc 14:14: 17, 14 và 45 giây, đúng thứ tự mới đến cũ. Bài đăng 14:13 được đọc lúc 14:14.
+
+### 2026-12-23 · Thông báo hiện mọi bài
+
+- listener.py: lệnh feed, loại `any`. Trống từ khóa là mọi bài, bài đăng lại y nguyên gộp làm một, bài chưa rõ giờ đăng xếp cuối.
+- listener.js: lọc khi gõ, hai danh sách Mọi bài và Tin báo chuông, màu theo giờ đăng.
+- Thu thập: nút Chuyển sang Săn tin mới khi lịch thường đang chạy.
+
+### 2026-12-23 · Không sót bài vừa đăng
+
+- Facebook không đặt link cho bài chưa có bình luận tới khi con trỏ chạm vào giờ đăng. Trước đây các bài này bị bỏ qua ở mọi kiểu quét. scan.js giờ gửi sự kiện con trỏ để lấy link, thử tối đa 6 lần mỗi bài. Lần thử đầu trên 3 nhóm lấy thêm 33 bài bị sót.
+- Săn tin mới dừng ngay khi bài trên cùng đã biết, đọc khi trang còn đang tải, nhịp 0,5 giây. Đo thật 6 nhóm: vòng xem nhanh khoảng 1,6 đến 2,8 giây mỗi nhóm.
+- Trang gộp facebook.com/groups/feed không dùng được: chỉ ra nhóm xe, không xếp theo giờ.
+- Thông báo: nút khoảng thời gian bấm lọc được, bài nền trắng.
+
+### 2026-12-23 · Nhiều tài khoản Facebook
+
+- macos/Accounts.swift giữ danh sách trong UserDefaults, mỗi tài khoản một WKWebsiteDataStore riêng. Tài khoản đầu là kho mặc định nên phiên cũ vẫn còn. aquaintel/accounts.js hiện danh sách trong tab Thu thập.
+- WKWebView không đổi được kho cookie, nên App.swift mountSource() tạo khung mới khi đổi tài khoản.
+- Giữ các kho mở suốt thời gian chạy: WebKit bỏ cookie chưa kịp ghi nếu kho đóng sớm.
+- Kiểm thử: tests/accounts.sh (kho WebKit thật, cookie giả), tests/accounts.cjs. Phiên còn sau khi mở lại tiến trình đã đo bằng server cục bộ. Chưa thử đăng nhập Facebook thật với tài khoản thứ hai, chưa bấm thử trong app.
+
+### 2026-12-23 · Kho dữ liệu
+
+- Tab #storage: aquaintel/storage.py, storage.js, storage.css. POST /storage với list, check, delete. Đơn vị xóa là một bản lưu trong một ngày, vì kho Săn tin mới kéo dài nhiều ngày.
+- Máy đã ghép nối giữ lại bản lưu rỗng thay vì xóa thư mục: đồng bộ coi thư mục mất là hỏng dữ liệu. /archives bỏ qua bản rỗng.
+- Tin báo chuông đã xóa giữ dòng trống (payload NULL) để không báo lại từ bài đã lưu.
+- Kiểm thử: test_storage.py, xóa thử trên bản sao dữ liệu thật qua trình duyệt. Chưa thử với Mac mini thật.

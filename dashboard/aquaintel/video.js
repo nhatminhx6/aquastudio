@@ -12,7 +12,7 @@
   black:{...plain,auto:.9,contrast:.3,shadows:-.8,vivid:.45,fish:.8,water:-1,clarity:.35,smooth:.35,vignette:.5},
   planted:{...plain,auto:.85,light:.1,contrast:.2,vivid:.3,fish:.5,water:.2,plant:.8,clarity:.35,smooth:.3},
   marine:{...plain,auto:.5,contrast:.25,vivid:.6,fish:.7,water:.6,clarity:.4,smooth:.35,vignette:.15},
-  cinema:{...plain,auto:.75,contrast:.3,highlights:-.3,warmth:.25,vivid:.1,fish:.4,water:.9,clarity:.2,smooth:.35,glow:.35,vignette:.45},
+  cinema:{...plain,auto:.75,contrast:.3,highlights:-.45,warmth:.25,vivid:.25,fish:1,water:.9,clarity:.35,smooth:.35,glow:.2,vignette:.45},
   bright:{...plain,auto:.9,light:.3,contrast:.05,highlights:-.2,shadows:.5,vivid:.35,fish:.4,water:.2,plant:.3,clarity:.2,smooth:.4}
  }
  const presetNames={none:'Màu gốc',natural:'Tự nhiên',vibrant:'Cá rực',black:'Nền đen',planted:'Thủy sinh',marine:'Biển xanh',cinema:'Điện ảnh',bright:'Trong sáng'}

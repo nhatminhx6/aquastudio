@@ -48,6 +48,21 @@ class Store:
                             (post['id'], json.dumps(post, ensure_ascii=False)))
         self.ids.add(post['id'])
 
+    def refresh(self, post: dict) -> None:
+        """Take new text and comments of a known post. Its first dates stay the closest ones."""
+        row = self.db.execute('SELECT payload FROM posts WHERE id=?', (post['id'],)).fetchone()
+        old = json.loads(row[0])
+        merged = {**old, **{k: v for k, v in post.items() if v is not None}}
+        for key in ('collected_at', 'published_at', 'published_precision'):
+            if old.get('published_at') or key == 'collected_at':
+                merged[key] = old.get(key)
+        if post.get('comments') is not None:
+            known = {(c.get('id') or c.get('text')): c for c in old.get('comments') or []}
+            merged['comments'] = list({**{(c.get('id') or c.get('text')): c for c in post['comments']}, **known}.values())
+        if merged != old:
+            with self.db:
+                self.db.execute('UPDATE posts SET payload=? WHERE id=?', (json.dumps(merged, ensure_ascii=False), post['id']))
+
     def export(self) -> None:
         rows = [json.loads(r[0]) for r in self.db.execute('SELECT payload FROM posts WHERE id NOT IN (SELECT id FROM excluded) ORDER BY rowid')]
         missing = {k: sum(r.get(k) in (None, '', []) for r in rows) for k in FIELDS}

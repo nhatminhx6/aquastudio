@@ -2,7 +2,7 @@
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
-from .prices import PRICE, SIZE, UNKNOWN_FISH, fold, terms, quotes
+from .prices import PRICE, SIZE, UNKNOWN_FISH, fold, sign, terms, quotes
 
 VN = timezone(timedelta(hours=7))
 BUY, TAKE, STOCK, SHIP, ASK, INFO, SELL = (
@@ -71,7 +71,7 @@ def signals(row, names):
                 continue
             if re.search(r'\b(?:da chot|da ban|het hang|khong mua|khong lay|huy chot|ngung ban)\b',normalized):
                 continue
-            kind=next((k for k,p in RULES if re.search(r'\b(?:'+p+r')\b',normalized)),None)
+            kind={'buy':BUY,'sell':SELL}.get(sign(line)) or next((k for k,p in RULES if re.search(r'\b(?:'+p+r')\b',normalized)),None)
             if kind==STOCK and re.search(r'\bcon (?:ai|ban nao|anh em|ae|fan)\b',normalized):
                 continue
             if not kind and idx is not None and re.fullmatch(r'(?:em |minh |anh )?lay \d+ (?:con|cap)[ .!]*',normalized):
@@ -93,7 +93,7 @@ def signals(row, names):
                    and not re.search(r'\b(?:voi|va)\s+\d+\s+[a-z]',normalized))
             for name in sorted(matched):
                 events.append(dict(name=name,kind=kind,text=line.strip(),comment=idx is not None,
-                    cid=item.get('id'),date=item.get('published_at'),
+                    cid=item.get('id'),date=item.get('published_at'),precision=item.get('published_precision'),
                     size=size[1] if clear and size else None,qty=qty[0] if clear and qty else None,
                     price=prices[0][0] if clear and len(prices)==1 and not re.search(r'\b(ship|cuoc|phi)\b',normalized) and kind in (SELL,BUY) else None))
     return events
@@ -201,7 +201,9 @@ def report(rows, keywords, days, today=None):
                     previous[name]+=1
                 if not 0<=age<days:
                     continue
-            groups[name].append(dict(event,url=row['url'],pid=pid))
+            groups[name].append(dict(event,url=row['url'],pid=pid,published_at=event['date'],
+                published_precision=event.get('precision'),seen_at=row.get('seen_at') or row.get('collected_at'),
+                seen_precision=row.get('seen_precision')))
     result=[]
     for name in sorted(set(groups)|set(previous)|set(names.values())):
         events=groups[name]

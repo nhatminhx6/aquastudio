@@ -2,11 +2,11 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const html=require('node:fs').readFileSync('aquaintel/ui.html','utf8')
 const code=html.split('<script>')[1].split('</script>')[0]
-test('ten navigation targets and unique controls',()=>{
+test('twelve navigation targets and unique controls',()=>{
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])
  assert.equal(ids.length,new Set(ids).size)
  const links=[...html.split('<nav>')[1].split('</nav>')[0].matchAll(/href="#([^"]+)"/g)]
- assert.equal(links.length,10)
+ assert.equal(links.length,12)
  for(const [,target] of links)assert.ok(ids.includes(target))
  for(const [,id] of code.matchAll(/\bel\('([^']+)'\)/g))assert.ok(ids.includes(id),id)
  new Function(code)
@@ -74,16 +74,24 @@ test('category quick filters count every matching post once per category',()=>{
 test('recurring form restores groups and switches required fields',()=>{
  const fields={}
  const el=id=>fields[id]??={value:''}
- const {showPlan,planFields}=new Function('el','first',code.slice(code.indexOf('function planFields('),code.indexOf('async function sync'))+';return {showPlan,planFields}')(el,true)
+ const {showPlan,planFields}=new Function('el','first','updateFilter',code.slice(code.indexOf('function planFields('),code.indexOf('async function sync'))+';return {showPlan,planFields}')(el,true,()=>{el('priceOptions').hidden=false})
  showPlan({schedule:{groups:['abc','123'],minutes:45,enabled:false}})
  assert.equal(el('groupUrls').value,'https://www.facebook.com/groups/abc/\nhttps://www.facebook.com/groups/123/')
  assert.equal(el('minutes').value,45)
  assert.equal(el('url').disabled,true)
  assert.equal(el('groupUrls').required,true)
+ assert.equal(el('jobModes').hidden,false)
+ el('hunt').checked=true
+ planFields()
+ assert.equal(el('jobModes').hidden,true)
+ assert.equal(el('priceOptions').hidden,true)
+ assert.equal(el('minutes').min,2)
+ assert.equal(el('startLabel').textContent,'Bắt đầu săn tin')
  el('periodic').checked=false
  planFields()
  assert.equal(el('url').disabled,false)
  assert.equal(el('groupUrls').disabled,true)
+ assert.equal(el('jobModes').hidden,false)
 })
 
 test('sync controls and explicit client setup',async()=>{
@@ -115,4 +123,39 @@ test('sync controls and explicit client setup',async()=>{
  await new Promise(resolve=>setImmediate(resolve))
  assert.equal(calls[1].minutes,15)
  assert.equal(fields.peerRun.hidden,false)
+})
+test('time and price columns sort and compare like with like',()=>{
+ const make=new Function(code.slice(code.indexOf('function timeOf('),code.indexOf('function timeCell('))+';return {priceValue,priceMoves,sorted,set:s=>sorting=s}')
+ const t=make()
+ assert.deepEqual(['450k','8.6tr','1,5 triệu','80.000đ','120.000','60k/con','2.400','1xx','3 củ'].map(t.priceValue),[450000,8600000,1500000,80000,120000,60000,null,null,3000000])
+ const post=(id,day,price,size='7-8')=>({id,published_at:'2026-12-'+day+'T00:00:00Z',offers:[{'Dòng':'Fila',Size:size,'Giá gốc':price,'Nguồn':'Bài'}]})
+ const rows=[post('c','20','70k'),post('a','10','60k'),post('b','15','200k','12'),post('d','21','70k/cặp'),{id:'e',seen_at:'2026-12-22T00:00:00Z'}]
+ const moves=t.priceMoves(rows)
+ assert.deepEqual([...moves.keys()],['c'])
+ assert.deepEqual([moves.get('c').from,moves.get('c').value],[60000,70000])
+ assert.deepEqual(t.sorted(rows).map(r=>r.id),['e','d','c','b','a'])
+ t.set({by:'price',down:false})
+ assert.deepEqual(t.sorted(rows).map(r=>r.id),['a','c','d','b','e'])
+ assert.doesNotMatch(html,/<th>(Cảm xúc|Tài khoản|Chia sẻ)<\/th>/)
+})
+test('every UI script parses and every list shows a date',()=>{
+ const fs=require('node:fs')
+ for(const file of fs.readdirSync('aquaintel').filter(f=>f.endsWith('.js')))new Function(fs.readFileSync('aquaintel/'+file,'utf8'))
+ const make=new Function('document',code.slice(code.indexOf('function stamp('),code.indexOf('function detail('))+';return {timeParts,ago}')
+ const {timeParts,ago}=make({})
+ assert.match(timeParts({published_at:'2026-12-20T03:00:00Z',published_precision:'hour'}).join(' '),/2026 Đăng khoảng \d\d:00$/)
+ assert.equal(timeParts({published_at:'2026-12-20T03:00:00Z',published_precision:'day'})[1],'Ngày đăng ước tính')
+ assert.equal(timeParts({seen_at:'2026-12-20T03:00:00Z',seen_precision:'day'})[1],'Ngày lưu')
+ assert.deepEqual(timeParts({}),['—','Chưa rõ ngày giờ'])
+ assert.equal(ago(new Date(Date.now()-3*864e5)),'3 ngày trước')
+ for(const list of ['top','preview','dealRows','proof'])assert.match(code,new RegExp("line\\('"+list+"',[^\\n]*timeNode\\("))
+ assert.match(fs.readFileSync('aquaintel/listener.js','utf8'),/timeNode\(row\)/)
+})
+test('newer posts get a hotter color',()=>{
+ const js=require('node:fs').readFileSync('aquaintel/listener.js','utf8')
+ const heatOf=new Function(js.slice(js.indexOf(' const heats='),js.indexOf(' function show('))+';return heatOf')()
+ const at=minutes=>({published_at:new Date(Date.now()-minutes*6e4).toISOString()})
+ assert.deepEqual([5,29,45,100,600,3000].map(m=>heatOf(at(m))),['h30','h30','h60','h180','h1440','old'])
+ assert.equal(heatOf({seen_at:new Date().toISOString()}),'none')
+ for(const [,id] of js.matchAll(/\be\('([^']+)'\)/g))assert.match(html,new RegExp('id="'+id+'"'),id)
 })

@@ -2,11 +2,15 @@ from unittest import TestCase
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from aquaintel.native import EmbeddedJob
-from aquaintel.prices import quotes
+from aquaintel.prices import quotes, written
 from aquaintel.ui import archive_rows
 
 
 class Prices(TestCase):
+    def test_written_prices_of_any_product(self):
+        self.assertEqual(written('Hồ chạy êm\nGiá 8.6tr\nShip 30k\nLũa 800k, lũa 800k'), ['8.6tr', '800k'])
+        self.assertEqual(written(None), [])
+
     def test_match(self):
         row = dict(text='HONG MI BONG DEM size 5-6 250k/e, ship 30k\nCongo sz 7\nGiá 120.000đ')
         found = quotes(row,'Hồng mi bóng đêm, Congo',False)

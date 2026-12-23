@@ -8,6 +8,17 @@ def fold(text: str) -> str:
                    if not unicodedata.combining(c))
 
 
+# Fish groups write "cần +" for buying and "cần -" for selling, since Facebook hides sales words.
+# After "em" or "mình" alone the sign needs an amount, or it is only a dash.
+SIGN = re.compile(r'(?<!\bai )(?<!\bnao )\b(?:can\s*\(?\s*([-+–—−➖➕])(?!\s*[/+-]|\s*(?:mua|tim|ban)\b)'
+                  r'|(?:e|em|minh)\s*\(?\s*([-+–—−➖➕])(?=\s*\)?\s*(?:$|\d|(?:cap|bay|dan|con|bot|nguyen)\b)))')
+
+
+def sign(line: str) -> str | None:
+    found = SIGN.search(fold(line))
+    return found and ('buy' if (found[1] or found[2]) in '+➕' else 'sell')
+
+
 def terms(text: str) -> list[str]:
     return list(dict.fromkeys(t.strip() for t in re.split('[,;\\n]', text) if t.strip()))
 
@@ -33,6 +44,15 @@ def inferred_name(prefix: str) -> str:
             or re.search(r'\b(?:ship|combo|gia|inbox|lien he|thanh ly|dong gia|toan bo|ca dep|anh em|hom nay)\b', plain)):
         return UNKNOWN_FISH
     return prefix
+
+
+def written(text: str) -> list[str]:
+    """Every price written in a post, whatever it sells. Shipping and deposits are left out."""
+    found = []
+    for line in (text or '').splitlines():
+        found += [m.group().strip() for m in PRICE.finditer(line) if not re.search(
+            r'(?:phi ship|ship|cuoc|van chuyen|coc|giam)\s*[:=+]?\s*$', fold(line[:m.start()]))]
+    return list(dict.fromkeys(found))
 
 
 def quotes(row: dict, keywords: str, comments: bool) -> list[dict]:

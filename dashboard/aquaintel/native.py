@@ -1,9 +1,11 @@
 """Persistent job state for AquaIntel's embedded WebKit collector."""
 import argparse
 import json
+import random
 import time
 import threading
 import uuid
+from datetime import datetime
 from pathlib import Path
 from .demand import catalog, prepare
 from .prices import quotes
@@ -11,8 +13,31 @@ from .classification import classify
 from .__main__ import Store, group
 
 
+# Hunting reads the newest posts and leaves a group after this many old ones in a row.
+# Pinned posts sit on top, so one old post says nothing.
+OLD_IN_A_ROW = 5
+OLD_DAYS = 3
+# Newest first means a known post on top leaves nothing new below it. A recent pinned post
+# breaks that, so every few rounds, and after any cut-short visit, the group is read deeper.
+DEEP_EVERY = 5
+
+
+def posted(row):
+    try:
+        return datetime.fromisoformat(row.get('published_at') or '').timestamp()
+    except ValueError:
+        return None
+
+
+def stale(row):
+    at = posted(row)
+    return at is not None and time.time()-at > OLD_DAYS*86400
+
+
 class EmbeddedJob:
     proc = None
+    known = (None, frozenset())
+    on_rows = None  # Sees every scanned post, including those a filter drops.
 
     def __init__(self, base: Path):
         self.base = base
@@ -34,7 +59,8 @@ class EmbeddedJob:
 
     def schedule(self, options):
         with self.lock:
-            if self.scheduled or self.rec.get('active'):
+            replace = options.get('replace') is True
+            if not replace and (self.scheduled or self.rec.get('active')):
                 raise ValueError('Dừng lượt hiện tại trước khi bật lịch.')
             urls = options.get('urls')
             minutes = options.get('minutes')
@@ -52,12 +78,68 @@ class EmbeddedJob:
                     raise ValueError(f'Nhóm {i} bị trùng.')
                 groups.append(slug)
             plan = dict(enabled=True, groups=groups, minutes=minutes, results=[], next_at=None)
+            if options.get('hunt') is True:
+                if minutes < 2:
+                    raise ValueError('Săn tin mới cần nghỉ ít nhất 2 phút để Facebook không hạn chế tài khoản.')
+                plan.update(hunt=True, round=0, groupsRead={})
+                options = dict(options, survey='normal', priceOnly=False)
+            if replace:
+                self.stop()  # Only once the new plan is valid.
             self._begin(options, plan)
 
     def _begin(self, options, plan):
         slug = plan['groups'][len(plan['results'])]
-        self.start(dict(options, url=f'https://www.facebook.com/groups/{slug}/'), plan=plan)
+        self.start(dict(options, hunt=bool(plan.get('hunt')), url=f'https://www.facebook.com/groups/{slug}/'), plan=plan)
 
+
+    @property
+    def hunting(self):
+        return bool((self.rec.get('options') or {}).get('hunt'))
+
+    def known_ids(self):
+        """Every saved post of this group, whichever run found it."""
+        if self.known[0] != self.rec['token']:
+            slug, ids = self.output.parent.name, set()
+            for root, pattern in ((self.base, f'*/{slug}/*/posts.json'), (self.base.parent, f'{slug}/**/posts.json')):
+                for path in root.glob(pattern):
+                    ids.update(str(r['id']) for r in json.loads(path.read_text()))
+            self.known = (self.rec['token'], ids)
+        return self.known[1]
+
+    def deep(self):
+        plan = self.rec['schedule']
+        return plan.get('round', 0) % DEEP_EVERY == 0 or not self.reading().get('complete')
+
+    def reading(self):
+        """What the last visit of this group learned."""
+        return self.rec['schedule'].setdefault('groupsRead', {}).setdefault(self.output.parent.name, dict(complete=False, pinned=[]))
+
+    def caught_up(self):
+        return self.rec['streak'] >= OLD_IN_A_ROW or (self.rec.get('reached', False) and not self.deep())
+
+    def visit(self, row, known):
+        pid = row['id']
+        self.rec['visited'].append(pid)
+        old = pid in known or stale(row)
+        self.rec['streak'] = self.rec['streak']+1 if old else 0
+        if not old:
+            self.rec['fresh'].append(pid)
+        reading, at = self.reading(), posted(row)
+        if self.rec.get('first') is None:
+            self.rec['first'] = [pid, at]
+        elif at and self.rec['first'][1] and at-self.rec['first'][1] > 2*3600 and self.rec['first'][0] not in reading['pinned']:
+            # Something below it is clearly newer, so it does not sit on top because of its age.
+            reading['pinned'] = [*reading['pinned'], self.rec['first'][0]][-10:]
+        if pid in known and at and not stale(row) and pid not in reading['pinned']:
+            self.rec['reached'] = True
+
+    def run_rows(self):
+        """Posts to report for this run. A hunting archive also holds earlier runs."""
+        rows = self.rows()
+        if self.hunting:
+            fresh = set(self.rec.get('fresh', []))
+            rows = [r for r in rows if r['id'] in fresh]
+        return rows
 
     def save(self):
         self.base.mkdir(parents=True, exist_ok=True)
@@ -86,12 +168,18 @@ class EmbeddedJob:
                     catalog(keywords)
                 if survey=='normal' and options.get('priceOnly') and len(keywords)>400:
                     raise ValueError('Tên cá hoặc tên gọi khác, tối đa 400 ký tự.')
-                self.output = self.base / uuid.uuid4().hex / slug / ('comments' if comments else 'posts')
+                hunt = options.get('hunt') is True and plan is not None
+                # One growing archive per group, not a new one every few minutes.
+                self.output = self.base / ('hunt' if hunt else uuid.uuid4().hex) / slug / ('comments' if comments else 'posts')
                 self.rec = dict(key=self.output.relative_to(self.base.parent).as_posix(),
                                 options=dict(url=f'https://www.facebook.com/groups/{slug}/',
-                                             survey=survey,keywords=keywords,priceOnly=survey=="normal" and bool(options.get('priceOnly')),limit=limit, comments=comments, mode='saved'))
+                                             survey=survey,keywords=keywords,priceOnly=survey=="normal" and bool(options.get('priceOnly')),limit=limit, comments=comments, mode='saved', hunt=hunt))
             if plan is not None:
                 self.rec['schedule'] = plan
+            if self.hunting:
+                self.rec.update(streak=0, reached=False, first=None)
+                for key in ('visited', 'fresh'):
+                    self.rec.setdefault(key, [])
             self.rec.update(active=True, token=uuid.uuid4().hex, message='Đang tải nhóm…')
             self.save()
 
@@ -99,12 +187,19 @@ class EmbeddedJob:
         with self.lock:
             if self.scheduled and self.rec.get('active'):
                 plan = self.rec['schedule']
-                results = [*plan['results'], dict(count=len(self.rows()), message=message)]
+                if self.hunting:
+                    self.reading()['complete'] = self.caught_up()
+                results = [*plan['results'], dict(count=len(self.run_rows()), message=message)]
                 if len(results) < len(plan['groups']):
                     self.rec['active'] = False
                     self._begin(self.rec['options'], dict(plan, results=results))
                     return
-                plan.update(results=results, next_at=time.time() + plan['minutes'] * 60)
+                rest = plan['minutes']
+                if plan.get('hunt'):
+                    if time.localtime().tm_hour < 6:
+                        rest = max(rest, 30)  # Few people post at night.
+                    rest *= random.uniform(.9, 1.1)
+                plan.update(results=results, next_at=time.time() + rest * 60)
             self.rec.update(active=False, message=message)
             self.save()
 
@@ -122,7 +217,7 @@ class EmbeddedJob:
 
     def state(self):
         with self.lock:
-            rows = self.rows()
+            rows = self.run_rows()
             plan = self.rec.get('schedule')
             return dict(schedule=dict(plan) if plan else None, rejected=len(self.rec.get('rejected',[])), active=self.rec.get('active', False), key=self.rec.get('key') if rows else None,
                         options=self.rec.get('options'), message=self.rec.get('message','Sẵn sàng'),
@@ -134,7 +229,7 @@ class EmbeddedJob:
             if self.scheduled and not self.rec['active']:
                 plan = self.rec['schedule']
                 if time.time() >= plan['next_at']:
-                    self._begin(self.rec['options'], dict(plan, results=[], next_at=None))
+                    self._begin(self.rec['options'], dict(plan, results=[], next_at=None, round=plan.get('round', 0)+1))
             if not self.rec.get('active'):
                 return {}
             if 'excluded' not in self.rec:
@@ -143,13 +238,18 @@ class EmbeddedJob:
                     store = Store(self.output)
                     self.rec['excluded'] = list(store.excluded)
                     store.db.close()
-            return dict(excluded=self.rec['excluded']+self.rec.get('rejected',[]), **self.rec['options'], token=self.rec['token'], seen=[p['id'] for p in self.rows()])
+            task = dict(self.rec['options'], token=self.rec['token'], excluded=self.rec['excluded']+self.rec.get('rejected',[]))
+            if self.hunting:
+                return dict(task, url=task['url']+'?sorting_setting=CHRONOLOGICAL', seen=self.rec['visited'])
+            return dict(task, seen=[p['id'] for p in self.rows()])
 
     def batch(self, body):
         with self.lock:
             if not self.rec.get('active') or body['token'] != self.rec['token']:
                 raise ValueError('Lượt đã dừng.')
             opts = self.rec['options']
+            hunting = self.hunting
+            known = self.known_ids() if hunting else ()
             rows = body.get('rows', [])
             if rows:
                 rejected = self.rec.setdefault('rejected',[])
@@ -157,13 +257,18 @@ class EmbeddedJob:
                 changed = False
                 try:
                     for row in rows:
-                        if len(store.ids - store.excluded) >= opts['limit']:
+                        if (self.caught_up() or len(self.rec['fresh']) >= opts['limit'] if hunting
+                                else len(store.ids - store.excluded) >= opts['limit']):
                             break
                         pid = row['id']
                         if not isinstance(pid,str) or not pid.isascii() or not pid.isdecimal():
                             raise ValueError('ID không hợp lệ.')
-                        if pid in store.ids or pid in rejected:
+                        if pid in (self.rec['visited'] if hunting else store.ids) or pid in rejected:
                             continue
+                        if self.on_rows:
+                            self.on_rows([dict(id=pid, text=row.get('text'), url=opts['url']+'posts/'+pid+'/',
+                                               comments=row.get('comments') if opts['comments'] else None,
+                                               **{k: row.get(k) for k in ('published_at','published_precision','collected_at')})])
                         if opts.get('survey') in ('demand','discover'):
                             if not opts['comments']:
                                 row['comments']=None
@@ -184,19 +289,26 @@ class EmbeddedJob:
                         row.update(source=opts['url'], url=opts['url']+'posts/'+pid+'/')
                         if not opts['comments']:
                             row.update(comments=None, observed_commenters=None)
-                        store.add(row)
+                        if hunting:
+                            self.visit(row, known)
+                        if pid in store.ids:
+                            store.refresh(row)
+                        else:
+                            store.add(row)
                         changed = True
                     if changed:
                         store.export()
                     self.save()
                 finally:
                     store.db.close()
-            n = len(self.rows())
-            if n >= opts['limit']:
+            n = len(self.rec['fresh']) if hunting else len(self.rows())
+            if hunting and self.caught_up():
+                self.finish(f'Có {n} bài mới' if n else 'Chưa có bài mới')
+            elif n >= opts['limit']:
                 self.finish('Đã thu đủ số bài')
             elif len(self.rec.get('rejected',[])) >= 500:
                 self.finish('Đã bỏ qua 500 bài. Thử đổi bộ lọc hoặc nhóm.')
             elif body.get('done'):
                 self.finish(body.get('message') or 'Đã hết bài có thể đọc')
             else:
-                self.rec['message'] = body.get('message') or f'Đã lưu {n} bài'
+                self.rec['message'] = body.get('message') or (f'Đã thấy {n} bài mới' if hunting else f'Đã lưu {n} bài')

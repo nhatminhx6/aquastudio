@@ -73,6 +73,23 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(len(merged_comments([observed[0],observed[0]])),2)
         self.assertIsNone(merged_comments([dict(comments=None)]))
 
+    def test_best_known_post_date(self):
+        from aquaintel.ui import aggregate_rows
+        with tempfile.TemporaryDirectory() as tmp, patch('aquaintel.ui.BASE', Path(tmp)/'ui'):
+            def scan(key, day, **date):
+                store = Store(Path(tmp)/'ui'/key/'demo'/'posts')
+                store.add(dict(id='1', text='Congo', url='x', collected_at=f'2026-12-{day}T01:00:00+00:00', **date))
+                store.export()
+                store.db.close()
+                return aggregate_rows()[0]
+            hour = dict(published_at='2026-12-16T23:00:00+00:00', published_precision='hour')
+            self.assertEqual(scan('a', 17, **hour)['published_at'], hour['published_at'])
+            row = scan('b', 20, published_at='2026-12-17T01:00:00+00:00', published_precision='day')
+            self.assertEqual((row['published_at'], row['published_precision']), (hour['published_at'], 'hour'))
+            row = scan('c', 21, published_at='2026-12-16T23:12:00+00:00')
+            self.assertEqual((row['published_at'], row['published_precision']), ('2026-12-16T23:12:00+00:00', None))
+            self.assertEqual(row['seen_at'], '2026-12-17T01:00:00+00:00')
+
     def test_accumulated_data_updates_and_preserves_snapshots(self):
         import json
         from aquaintel.ui import aggregate_rows, aggregate_export, exclude_posts
@@ -113,6 +130,9 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(rows['4']['intent'],'Tìm mua')
             self.assertEqual(len(json.loads(aggregate_export(list(rows.values()),'json'))),4)
             self.assertIn('Congo 90k',aggregate_export(list(rows.values()),'csv').decode('utf-8-sig'))
+            self.assertEqual(rows['1']['seen_at'],'2026-12-17T01:00:00+00:00')
+            self.assertEqual(rows['2']['seen_precision'],'day')
+            self.assertIsNone(rows['1']['published_at'])
             handler = Mock()
             handler.valid.return_value = True
             handler.path = '/archive/rows/*'

@@ -89,6 +89,20 @@ Mở lại **AquaIntel.app → Khách tiềm năng**. Danh sách mặc định g
 
 Tài liệu adapter: [YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list), [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list). Kiểm tra quota trên Google Cloud trước khi chạy; không có lịch chạy tự động.
 
+## Thông báo · nghe tin mua bán
+
+Tab **Thông báo** (hình chuông) báo khi có tin khớp món anh đang theo dõi. Chỉ hiện số trên chuông trong app, không dùng thông báo macOS và không phát âm thanh.
+
+- **Có người tìm mua:** cho hàng anh bán, ví dụ `hồng mi`. **Có người rao bán:** cho món anh cần mua, ví dụ `dàn hồ 2 tầng, dàn hồ 3 tầng`. Dấu phẩy ngăn các lựa chọn, khớp một là báo.
+- Hiểu có dấu và không dấu, giàn / dàn / kệ, bể / hồ, `2-3 tầng`, và tên gọi khác của một số dòng cá (hồng mi = fila = hmbd). Phần Nhận cả liệt kê các tên được thêm.
+- Nguồn là bài và bình luận nhóm Facebook lúc quét, bản đồng bộ từ máy khác và tín hiệu trong Khách tiềm năng. Bài bị bộ lọc Giá cá hoặc Nhu cầu bỏ qua vẫn được nghe. Muốn nghe liên tục cần bật **Thu thập định kỳ** và mở app.
+- **Mọi bài**: để trống ô tìm thì hiện hết bài đã lưu, mới nhất trước. Gõ tên món là lọc ngay, chọn thêm Có người tìm mua hoặc Có người rao bán nếu cần. Chỉ món đã bấm **Báo chuông món này** mới làm chuông hiện số.
+- Bấm **Trong 30 phút**, **Trong 1 giờ**, **Trong 3 giờ**, **Trong 24 giờ** hoặc **Cũ hơn** để chỉ xem bài trong khoảng đó, bấm lần nữa để bỏ lọc. Chỉ dòng thời gian của mỗi bài có màu.
+- Hiểu cách viết trong nhóm cá: “cần +” là mua, “cần -” và “em -4 con” là bán.
+- Khi thêm hoặc sửa một mục, tin cũ khớp được liệt kê nhưng không tính vào số trên chuông. Bài đăng lại y nguyên chỉ báo một lần cho mỗi mục.
+- Ý mua / bán được đoán bằng luật từ ngữ, có thể sai với câu mơ hồ. Facebook không cho biết ngày đăng nên bài cũ lần đầu quét tới vẫn báo là mới.
+- Dữ liệu nằm riêng trong `data/listener.sqlite`, không đồng bộ giữa các máy.
+
 ## Trả lời khách trên Fanpage
 
 Tab **Fanpage** soạn hoặc tự gửi câu trả lời cho tin nhắn và bình luận của Page, theo bảng hàng anh nhập. Xem [docs/FANPAGE.md](docs/FANPAGE.md) để kết nối, chạy thử và đổi Page.
@@ -97,12 +111,47 @@ Tab **Fanpage** soạn hoặc tự gửi câu trả lời cho tin nhắn và bì
 
 Xem [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md): kiến trúc, taxonomy, quy tắc, thư viện, lưu kết quả, API, hướng dẫn duyệt nhãn và lộ trình huấn luyện. Tab Bài viết / Thu thập có nhóm sản phẩm, mục đích và sửa nhãn; Tổng quan có thống kê theo nhóm. Chọn Tất cả để lưu đầy đủ trước khi lọc. AI là lựa chọn chủ động từng bài.
 
+### Săn tin mới
+
+Bật **Thu thập định kỳ**, chọn **Săn tin mới**. App mở nhóm theo thứ tự bài mới nhất và chỉ nhìn bài trên cùng, bài đó đã biết thì sang nhóm khác. Cứ 5 vòng, hoặc khi lượt trước bị dở, app đọc sâu hơn: tới 5 bài liên tiếp đã biết hoặc đăng quá 3 ngày. Nghỉ ít nhất 2 phút giữa các vòng, nên để 3 phút. Từ 0 đến 6 giờ sáng nghỉ ít nhất 30 phút.
+
+Mỗi nhóm có một kho **Tin mới** riêng, bài mới được ghi thêm vào đó. Chế độ này không bấm mở thêm bình luận, chỉ đọc bình luận đang hiện. Muốn lấy đầy đủ bình luận hoặc bài cũ, dùng thu thập thường.
+
+### Đổi tài khoản Facebook
+
+Trong **Thu thập**, phần **Tài khoản Facebook để thu thập** liệt kê các tài khoản trên máy này. Bấm **Thêm tài khoản**, đặt tên rồi đăng nhập trong khung Facebook. Bấm **Dùng** để đổi.
+
+- Mỗi tài khoản giữ phiên đăng nhập riêng nên đổi qua lại không phải đăng nhập lại, trừ khi Facebook hết phiên.
+- Đổi được cả khi đang quét: nhóm đang dở được tải lại bằng tài khoản mới, bài đã lưu được giữ. Tài khoản mới cần tham gia nhóm kín thì mới đọc được. Nếu đăng nhập xong mà chưa về nhóm, bấm **Quay về nhóm**.
+- **Xóa** chỉ xóa phiên trên máy này. Tài khoản đang dùng và tài khoản đầu tiên không xóa được. App không tự xoay vòng tài khoản và không đọc mật khẩu.
+
+### Kho dữ liệu: xem và xóa
+
+Tab **Kho dữ liệu** cho biết mỗi ngày lưu được bao nhiêu bài mới, thuộc nhóm hàng nào, bao nhiêu tin tìm mua, rao bán, có giá, và chiếm bao nhiêu dung lượng.
+
+- Chọn cả ngày, từng lượt quét, lọc theo nhóm hoặc dùng **Chọn nhanh** (cũ hơn 3, 7, 30 ngày). Có thể xóa riêng tin báo chuông và tín hiệu Khách tiềm năng. Sổ thu chi, video và Fanpage chỉ xem dung lượng, quản lý trong tab của chúng.
+- Hộp xác nhận ghi rõ bao nhiêu bài mất hẳn và bao nhiêu bài vẫn còn vì có trong lượt khác. Xóa ở đây là xóa file, **không hoàn tác được**. Nút Ẩn trong tab Dữ liệu thì chỉ ẩn.
+- Không xóa được lượt đang quét. Bài đã xóa mà còn trên Facebook có thể được lưu lại khi quét lại nhóm.
+- Nếu đã ghép nối Mac mini, bản sao trên máy kia cũng bị xóa ở lần đồng bộ sau.
+
+### Khung Facebook
+
+Khi quét, Facebook chạy phía sau giao diện nên không chiếm chỗ. Khung chỉ tự hiện khi cần đăng nhập hoặc xác minh, xong thì tự ẩn. Muốn xem quá trình quét, bấm Cmd+Shift+F hoặc menu **Hiển thị**. Khi đang quét, **Xem bài** mở bằng trình duyệt mặc định.
+
+### Ngày giờ của bài
+
+Mọi danh sách bài (Dữ liệu, Thông báo, Tổng quan, Nhu cầu, Bảng giá) đều hiện ngày giờ và xếp tin mới trước, trừ Tổng quan xếp bài tìm mua theo số bình luận. Thông báo lấy ngày của chính bình luận khi tin khớp là bình luận, và tự bổ sung giờ đăng nếu lượt quét sau đọc được.
+
+Bảng **Dữ liệu** có cột **Thời gian** và **Giá**. Bấm tên cột để sắp xếp, dùng hai ô lọc để chọn khoảng thời gian hoặc chỉ xem bài có giá. ▲▼ so với bài trước đó cùng tên hàng, cùng size, cùng đơn vị. Bài không ghi giá hiện —.
+
+Cột Thời gian ưu tiên giờ đăng. **Đăng** là giờ Facebook hiện trên bài; nếu Facebook chỉ ghi “2 giờ” hay “3 ngày” thì app tính ngược và ghi “khoảng”. **Thấy lúc** là lần đầu app quét thấy bài. Bài quét trước 23/12/2026 chưa có giờ đăng, sẽ được bổ sung nếu lượt quét sau gặp lại. Bản nhập cũ không có giờ quét chỉ ghi **Lưu ngày**.
+
 ### Thu thập định kỳ trên Mac
 
 Trong **Thu thập**, chọn **Thu thập định kỳ**, dán 1–10 đường dẫn trang chính của nhóm Facebook, mỗi dòng một nhóm. Chọn thời gian chờ (1–10.080 phút, mặc định 60), mục tiêu, số bài tối đa **mỗi nhóm** và tùy chọn bình luận. Bấm **Bật lịch và chạy ngay**.
 
 - AquaIntel chạy từng nhóm theo thứ tự. Khi một nhóm hết bài, đạt giới hạn hoặc báo lỗi kết thúc, ứng dụng ghi kết quả và chuyển nhóm. Nếu Facebook yêu cầu đăng nhập hoặc xác minh, hãy hoàn tất trong khung Facebook để tiếp tục.
-- Sau nhóm cuối, ứng dụng chờ đủ số phút đã chọn rồi chạy lại từ đầu. Giữ máy thức và ứng dụng mở. Có thể chuyển sang tab khác. Khi mở lại app, nhóm đang dở tiếp tục từ dữ liệu đã lưu. Lịch quá hạn chạy một vòng, bỏ qua các kỳ đã lỡ.
+- Sau nhóm cuối, ứng dụng chờ đủ số phút đã chọn rồi chạy lại từ đầu. Giữ máy thức và ứng dụng mở. Có thể chuyển sang tab khác hoặc làm việc ở ứng dụng khác che lên AquaIntel. Đừng thu nhỏ hoặc ẩn cửa sổ (Cmd+H), khi đó lượt quét tạm chờ đến lúc mở lại. Khi mở lại app, nhóm đang dở tiếp tục từ dữ liệu đã lưu. Lịch quá hạn chạy một vòng, bỏ qua các kỳ đã lỡ.
 - Mỗi nhóm mỗi vòng có bản lưu riêng khi có bài. Mục Dữ liệu tích lũy gộp bài trùng ID. Số bài của mỗi nhóm có thể bao gồm bài đã gặp ở vòng trước.
 - Chọn **Dừng và tắt lịch** hoặc **Tắt lịch** trước khi sửa lịch hay chạy thủ công. Bài đã lưu được giữ lại.
 

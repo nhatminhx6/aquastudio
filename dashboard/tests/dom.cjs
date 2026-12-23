@@ -64,6 +64,7 @@ test('embedded collector reads a group card and pauses at login',async()=>{
   const doc={querySelectorAll:()=>[],querySelector:()=>({children:[card]})}
   const result=scan(loc,doc,{scrollBy(){}},()=>({}),800,0,[],'demo',true,{},1)
   assert.equal(result.rows[0].id,'123')
+  assert.deepEqual(scan(loc,{...doc,visibilityState:'hidden'},{},()=>({}),800,0,[],'demo',true,{},1),{paused:true})
   loc.pathname='/login/'
   assert.equal(scan(loc).login,true)
 })
@@ -81,4 +82,85 @@ test('embedded collector descends into feed wrappers and scrolls nested containe
   assert.deepEqual(result.rows.map(r=>r.id),['101','102'])
   assert.equal(result.moved,true)
   assert.equal(feed.scrollTop,510)
+})
+test('dates written on the post link, with their precision',()=>{
+  const at=label=>{
+    const link={closest:()=>null,getAttribute:k=>k==='aria-label'?label:null,querySelectorAll:()=>[]}
+    return read({matches:()=>false,querySelectorAll:q=>q==='a'?[link]:[]},0)
+  }
+  const ago=(label,ms,precision)=>{
+    const row=at(label)
+    assert.ok(Math.abs(Date.now()-ms-Date.parse(row.published_at))<5000,label)
+    assert.equal(row.published_precision,precision,label)
+  }
+  ago('2 giờ',72e5,'hour');ago('5 phút',3e5,'minute');ago('3 ngày',2592e5,'day');ago('1w',6048e5,'week');ago('Vừa xong',0,'minute')
+  const now=new Date()
+  assert.equal(at('Hôm qua lúc 10:43').published_at,new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,10,43).toISOString())
+  for(const label of ['Thứ Ba, 16 Tháng 12, 2025 lúc 10:43','16 December 2025 at 10:43','December 16, 2025 at 10:43 AM']){
+    assert.equal(at(label).published_at,new Date(2025,11,16,10,43).toISOString(),label)
+    assert.equal(at(label).published_precision,undefined)
+  }
+  assert.equal(at('16 tháng 12, 2025').published_precision,'day')
+  assert.ok(Date.parse(at('31 tháng 12 lúc 9:00').published_at)<Date.now()+864e5)
+  for(const label of ['Minh Nhật','10 bình luận','2 giờ chiều nay','45 tháng 13','',null])assert.equal(at(label).published_at,null,label)
+})
+test('signed-in posts name their date in a hidden label',()=>{
+  const link={closest:()=>null,getAttribute:k=>k==='aria-labelledby'?'when':null,querySelectorAll:()=>[]}
+  const before=global.document
+  const at=text=>{
+    global.document={getElementById:id=>id==='when'?{textContent:text}:null}
+    return read({matches:()=>false,querySelectorAll:q=>q==='a'?[link]:[]},0)
+  }
+  try{
+    assert.equal(at('24 phút, 24 phút trước, xem bài viết').published_precision,'minute')
+    assert.equal(at('16 Tháng 12, 2025 lúc 10:43, xem bài viết').published_at,new Date(2025,11,16,10,43).toISOString())
+    assert.equal(at('Minh Nhật, xem tin').published_at,null)
+  }finally{global.document=before}
+})
+test('only sign-in and security dialogs hand the page to the user',()=>{
+  const source=require('node:fs').readFileSync('macos/scan.js','utf8')
+  const scan=new Function('location','document','getComputedStyle',source.slice(0,source.indexOf('// A hidden page'))+';return {}')
+  const dialog=(label,text,has='')=>({getClientRects:()=>[1],getAttribute:()=>label,innerText:text,querySelector:q=>has&&q.includes(has)?{}:null})
+  const run=d=>scan({hostname:'www.facebook.com',pathname:'/groups/demo/'},{querySelector:q=>q==='[role=feed]'?{}:null,querySelectorAll:()=>[d]},()=>({visibility:'visible'})).login===true
+  assert.equal(run(dialog('Thông báo','Có lần đăng nhập mới vào tài khoản')),false)
+  assert.equal(run(dialog(null,'Bài viết của Minh','article')),false)
+  assert.equal(run(dialog(null,'Thích · Theo dõi')),false)
+  assert.equal(run(dialog(null,'','password')),true)
+  assert.equal(run(dialog(null,'','iframe')),true)
+  assert.equal(run(dialog(null,'Xác minh bạn không phải là robot')),true)
+})
+test('hunting waits for the newest post before reading past it',()=>{
+ const source=require('node:fs').readFileSync('macos/scan.js','utf8')
+ const card=id=>({id,innerText:'x',getClientRects:()=>[1],getBoundingClientRect:()=>({top:0,bottom:9}),children:[],querySelector:q=>/ad-rendering/.test(q)?{}:null,querySelectorAll:()=>[],contains(n){return n===this}})
+ const run=(cards,waited,hunt=true)=>{
+  const feed={children:cards,parentElement:null,scrollHeight:0,clientHeight:0}
+  const doc={visibilityState:'visible',querySelector:q=>q==='[role=feed]'?feed:null,querySelectorAll:()=>[]}
+  const scan=new Function('location','document','window','getComputedStyle','innerHeight','scrollY','seen','group','comments','tries','hunt','waited','identify','read','count',source)
+  return scan({hostname:'www.facebook.com',pathname:'/groups/g/'},doc,{scrollBy(){},scrollY:0},()=>({}),800,0,[],'g',true,{},hunt,waited,n=>n.id,()=>({text:'x',comments:[]}),()=>null)
+ }
+ assert.deepEqual(run([card(null),card('2')],0),{waiting:true})
+ assert.deepEqual(run([card(null),card('2')],8).observed,['2'])
+ assert.deepEqual(run([card('1'),card('2')],0).observed,['1','2'])
+ assert.deepEqual(run([card(null),card('2')],0,false).observed,['2'])
+})
+test('a post without a link is asked for it a few times',()=>{
+ const source=require('node:fs').readFileSync('macos/scan.js','utf8')
+ const sent=[]
+ const link=(href,label)=>({getAttribute:k=>k==='href'?href:label,dispatchEvent:e=>sent.push(label+' '+e.type)})
+ const post=(id,links)=>({id,innerText:'x',getClientRects:()=>[1],getBoundingClientRect:()=>({top:0,bottom:9}),children:[],querySelector:()=>({}),querySelectorAll:q=>q==='a[aria-labelledby]'?links:[],contains(n){return n===this}})
+ const cards=[post(null,[link('/user/1','name'),link('?__cft__=1','own'),link('?__cft__=2','shared')]),post('7',[link('?__cft__=3','known')])]
+ const feed={children:cards,parentElement:null,scrollHeight:0,clientHeight:0}
+ const labels={name:'Lan',own:'2 phút, 2 phút trước, xem bài viết',shared:'55 phút, 55 phút trước',known:'1 giờ'}
+ const doc={visibilityState:'visible',querySelector:q=>q==='[role=feed]'?feed:null,querySelectorAll:()=>[],getElementById:id=>({textContent:labels[id]})}
+ class Event{constructor(type){this.type=type}}
+ const world={}
+ const scan=new Function('location','document','window','getComputedStyle','innerHeight','scrollY','seen','group','comments','tries','identify','read','count','globalThis','PointerEvent','MouseEvent','FocusEvent',source)
+ const run=()=>scan({hostname:'www.facebook.com',pathname:'/groups/g/'},doc,{scrollBy(){},scrollY:0},()=>({}),800,0,[],'g',false,{},n=>n.id,()=>({text:'x',comments:[]}),()=>null,world,Event,Event,Event)
+ assert.deepEqual(run(),{waiting:true})
+ assert.ok(sent.includes('own mouseover')&&sent.every(s=>s.startsWith('own ')))
+ for(let i=0;i<5;i++)assert.deepEqual(run(),{waiting:true})
+ // A post that never gives a link must not hold up the rest.
+ assert.deepEqual(run().observed,['7'])
+ cards[0].id='8'
+ assert.deepEqual(run().observed,['8','7'])
 })

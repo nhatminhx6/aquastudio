@@ -90,8 +90,8 @@ tbody tr:last-child td{border-bottom:none}
 tbody tr:hover{background:#f6fbfa}
 table a,#downloads a{text-decoration:none}
 table a:hover{text-decoration:underline}
-#dealRows td:nth-child(3),#preview td:last-child{font-weight:700;color:var(--aqua);white-space:nowrap}
-#dealRows td:nth-child(5){max-width:360px;overflow-wrap:anywhere}
+#dealRows td:nth-child(4),#preview td:last-child{font-weight:700;color:var(--aqua);white-space:nowrap}
+#dealRows td:nth-child(6){max-width:360px;overflow-wrap:anywhere}
 #downloads a{font-size:13px}
 #posts #pager select{height:32px;min-width:90px}
 #cash .cashgrid strong{font-size:clamp(18px,2.1vw,28px)}
@@ -172,7 +172,7 @@ body.data-workspace .heading h1{font-size:clamp(23px,2.2vw,30px)}
 body.data-workspace #notice:empty{display:none}
 body.data-workspace #posts{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;margin:0;padding:12px 14px;border-radius:12px;overflow:hidden}
 body.data-workspace #posts .tools{flex:none;margin:0 0 9px;gap:8px;justify-content:flex-start}
-body.data-workspace #posts .tools #search{flex:1 1 210px;min-width:140px}
+body.data-workspace #posts .tools #search{flex:1 1 150px;min-width:140px}
 body.data-workspace #posts .postHead{flex:none;gap:7px;min-width:0}
 body.data-workspace #posts #summary{flex:1 1 170px;font-size:12px}
 body.data-workspace #downloads{display:flex;gap:8px;align-items:center}
@@ -238,3 +238,31 @@ body.data-focus>main{width:100%;margin:0;padding:12px 16px}
 #peerConflicts article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px 0;border-top:1px solid var(--line)}
 #peerConflicts b{grid-column:1/-1}
 #peerConflicts p{white-space:pre-line;overflow-wrap:anywhere}
+body.data-workspace #posts :is(th,td).when{width:148px;text-align:left}
+body.data-workspace #posts :is(th,td).price{width:150px;text-align:left;white-space:normal}
+#posts td:is(.when,.price) b{display:block;font-size:16px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+#posts td.price b{color:var(--aqua)}
+#posts td:is(.when,.price) small{display:block;font-size:12px;line-height:1.4;color:#597182}
+#posts td.price small.up{color:#a3392e;font-weight:650}
+#posts td.price small.down{color:#24684b;font-weight:650}
+#posts .sorter{border:0;background:none;padding:0;font:inherit;color:inherit}
+#posts .sorter:after{content:' ' attr(data-way)}
+#posts :is(#timeFilter,#priceOnlyRows){width:auto;margin:0;height:36px;font-size:12px}
+.when-box{white-space:nowrap}
+td .when-box b{display:block;font-size:14px}
+td .when-box small{display:block;font-size:12px}
+#detailBody .reply{white-space:pre-line}
+.huntSwitch{margin:4px 0;color:var(--aqua)}
+#huntHint{display:block;margin-bottom:10px}
+#huntNow{width:100%;margin:16px 0 0}
+#huntSwitch[hidden],#huntHint[hidden],#huntNow[hidden]{display:none}
+#accounts{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.accountHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.accountHead .modeLabel{margin:0}
+#accounts button{padding:5px 10px;font-size:12px;white-space:nowrap}
+#accountList{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+#accountList li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+#accountList li.current{background:var(--wash);border-color:var(--aqua)}
+#accountList b{overflow-wrap:anywhere;min-width:0}
+#accountList small{flex:1;margin:0;color:var(--muted)}
+#accountError:empty{display:none}

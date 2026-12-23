@@ -193,8 +193,17 @@ final class Grade: @unchecked Sendable {
         let blue=Tone.near(h,268,62)*coloured
         let green=Tone.near(h,132,42)*coloured
         if k.vivid<0 {C*=1+k.vivid} else {C*=1+k.vivid*0.75*(1-0.75*min(C/0.24,1))*Tone.smooth(0.004,0.05,C)}
-        C*=1+k.fish*0.75*warm
-        L-=k.fish*0.035*warm*Tone.smooth(0.4,0.8,L)
+        // Violet light turns red and orange fish pink: bring pinks back towards red-orange.
+        // Sand is too pale to count, and shadows are left alone so they do not turn brown.
+        let body=Tone.smooth(0.040,0.075,C)
+        let pink=h>300 ? h-360 : h
+        if pink<38 {h=pink+(38-pink)*0.45*k.fish*Tone.near(h,14,44)*body*Tone.smooth(0.22,0.42,L)
+            if h<0 {h+=360}
+        }
+        let dense=Tone.smooth(0.04,0.11,C)*(1-Tone.smooth(0.15,0.20,C))
+        C*=1+k.fish*0.75*warm*(1+body*(1-Tone.smooth(0.09,0.19,C)))
+        // Colour gets darker as it deepens, like dye rather than light. Fish that are already bright red stay bright.
+        L-=k.fish*(0.035*Tone.smooth(0.4,0.8,L)+0.09*dense)*warm
         if k.water>0 {
             // Violet LED haze becomes deep, clean blue and drops behind the fish.
             h+=(246-h)*0.62*k.water*blue

@@ -11,7 +11,7 @@ import sys
 import threading
 import uuid
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -20,10 +20,12 @@ from .demand import known_names, report
 from .ledger import ledger
 from .radar import radar
 from .fanpage import Fanpage
+from .listener import Watcher, listener, offer, unread
+from .storage import storage
 from .video import MAX_BODY, video
 from .native import EmbeddedJob
 from . import sync as dbsync
-from .prices import quotes
+from .prices import quotes, written
 from .classification import ClassificationStore, CATEGORIES, INTENTS, content_key, offer_category, market_categories
 
 HOST = '127.0.0.1'
@@ -115,6 +117,26 @@ def observation_time(row, fallback):
     return (0, fallback / 1e9, fallback)
 
 
+def saved_ns(folder):
+    """Creation day of a snapshot. Its files are rewritten whenever a post is removed."""
+    stat = folder.stat()
+    return min(int(getattr(stat, 'st_birthtime', stat.st_mtime)*1e9), (folder/'posts.json').stat().st_mtime_ns)
+
+
+def seen_at(row, saved):
+    """When the app saw this copy. Old imports only know the day they were saved."""
+    known, seconds, _ = observation_time(row, saved)
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat(), None if known else 'day'
+
+
+def dated(rows, saved):
+    result = []
+    for row in rows:
+        seen, precision = seen_at(row, saved)
+        result.append(dict(row, seen_at=seen, seen_precision=precision))
+    return result
+
+
 def merged_comments(observations):
     """Merge IDs; retain anonymous repeats within a snapshot, not across runs."""
     seen, result = set(), []
@@ -162,14 +184,16 @@ def aggregate_rows():
     excluded = aggregate_excluded() | hidden
     def observations_by_archive():
         for folder in archives().values():
-            yield (folder/'posts.json').stat().st_mtime_ns, archive_rows(folder)
+            yield (folder/'posts.json').stat().st_mtime_ns, saved_ns(folder), archive_rows(folder)
         for key, stamp in mirrors.items():
-            yield stamp, dbsync.remote_rows(BASE.parent,key)
-    for fallback, rows in observations_by_archive():
+            yield stamp, stamp, dbsync.remote_rows(BASE.parent,key)
+    seen = defaultdict(list)
+    for fallback, saved, rows in observations_by_archive():
         for row in rows:
             pid = str(row['id'])
             if pid not in excluded:
                 grouped.setdefault(pid, []).append((observation_time(row, fallback), row))
+                seen[pid].append(seen_at(row, saved))
     merged = []
     for pid, versions in grouped.items():
         versions.sort(key=lambda item: item[0], reverse=True)
@@ -177,12 +201,17 @@ def aggregate_rows():
         row = dict(observations[0], id=pid)
         # Use the latest known value, including a real zero. Never add counters.
         for field in ('reactions','comment_count','shares','observed_commenters',
-                      'published_at','images'):
+                      'images'):
             for item in observations:
                 value = item.get(field)
                 if value is not None and value != '' and value != []:
                     row[field] = value
                     break
+        # An exact date wins. Otherwise "2 giờ" from the first scan beats "3 ngày" from a later one.
+        dates = [r for r in observations if r.get('published_at')]
+        best = next((r for r in dates if not r.get('published_precision')), dates[-1] if dates else {})
+        row.update(published_at=best.get('published_at'), published_precision=best.get('published_precision'))
+        row['seen_at'], row['seen_precision'] = min(seen[pid], key=lambda item: item[0])
         content = next((r for r in observations if r.get('text')), None)
         if content:
             row.update(text=content['text'], truncated=content.get('truncated'))
@@ -258,6 +287,7 @@ def classify_rows(rows):
                 item['category']='unknown'
             offers.setdefault((item.get('Nguồn'),item.get('Dòng ghi giá'),item.get('Giá gốc')),item)
         row['offers']=list(offers.values())
+        row['prices']=written(row.get('text'))
         row['classification_key']=content_key(row)
     return rows
 
@@ -279,6 +309,30 @@ def exclude_aggregate(ids):
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(sorted(aggregate_excluded() | set(ids))))
     tmp.replace(path)
+
+
+def heard_rows():
+    """Everything the bell can listen to: Facebook posts and radar leads."""
+    rows = aggregate_rows()
+    if (BASE.parent/'radar.sqlite').is_file():
+        rows += [dict(id='radar/'+r['id'], text=r['text'], url=r['url'],
+                      published_at=r.get('published') or None, seen_at=r.get('observed'))
+                 for r in radar(BASE.parent/'radar.sqlite', {'action':'list'})['rows']]
+    return rows
+
+
+def heard_stamp():
+    path = BASE.parent/'radar.sqlite'
+    return ([(k, (f/'posts.json').stat().st_mtime_ns) for k, f in archives().items()],
+            dbsync.remote_index(BASE.parent)[0], path.stat().st_mtime_ns if path.is_file() else 0)
+
+
+def hear(rows):
+    try:
+        offer(BASE.parent/'listener.sqlite', rows)
+    except sqlite3.Error as exc:
+        # A busy alert store must never interrupt collection. The watcher retries saved posts.
+        print('listener:', exc, file=sys.stderr, flush=True)
 
 
 class Job:
@@ -421,23 +475,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply((Path(__file__).with_name('icons') / self.path[1:]).read_bytes(),
                               ICON_ASSETS[self.path])
         job = self.server.job
-        if self.path in ('/sync.js','/ledger.js','/ledger.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css'):
+        if self.path in ('/sync.js','/accounts.js','/ledger.js','/ledger.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/storage.js','/storage.css'):
             mime = 'text/javascript' if self.path.endswith('.js') else 'text/css'
             return self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), mime+'; charset=utf-8')
         if self.path == '/archives':
             mirrors,_ = dbsync.remote_index(BASE.parent)
-            return self.reply(list(archives()) + sorted(mirrors,key=mirrors.get,reverse=True))
+            return self.reply([k for k, f in archives().items() if (f/'posts.json').stat().st_size > 2] + sorted(mirrors,key=mirrors.get,reverse=True))
         if self.path.startswith('/archive/'):
             kind, _, key = self.path[9:].partition('/')
             if (key == '*' or key.startswith('mirror/')) and kind in ('rows','csv','json'):
                 if key != '*' and key not in dbsync.remote_index(BASE.parent)[0]:
                     return self.send_error(404)
                 rows = classify_rows(selected_rows(job,key))
+                if key != '*':
+                    rows = dated(rows, dbsync.remote_index(BASE.parent)[0][key])
                 return self.reply(rows) if kind == 'rows' else self.reply(
                     aggregate_export(rows, kind), 'application/octet-stream')
             folder = archives().get(key)
             if folder and kind == 'rows':
-                return self.reply(classify_rows(archive_rows(folder)))
+                return self.reply(dated(classify_rows(archive_rows(folder)), saved_ns(folder)))
             if folder and kind in ('csv','json'):
                 return self.reply(aggregate_export(classify_rows(archive_rows(folder)),kind), 'application/octet-stream')
             return self.send_error(404)
@@ -446,7 +502,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/state':
             state=job.state()
             state['rows']=classify_rows(state['rows'])
-            return self.reply(dict(state, embedded=bool(self.server.secret),syncStamp=dbsync.stamp(BASE.parent)))
+            return self.reply(dict(state, embedded=bool(self.server.secret),syncStamp=dbsync.stamp(BASE.parent),
+                                   unread=unread(BASE.parent/'listener.sqlite')))
         if self.path in ('/posts.csv','/posts.json') and job.output and not job.proc:
             file = job.output / self.path[1:]
             if file.is_file():
@@ -461,7 +518,7 @@ class Handler(BaseHTTPRequestHandler):
         job = self.server.job
         try:
             size = int(self.headers.get('Content-Length',0))
-            if not 0 < size <= (4000000 if worker else MAX_BODY if self.path == '/video' else 8192):
+            if not 0 < size <= (4000000 if worker else MAX_BODY if self.path == '/video' else 1000000 if self.path == '/storage' else 8192):
                 raise ValueError('Yêu cầu không hợp lệ.')
             body = json.loads(self.rfile.read(size))
             if worker:
@@ -479,6 +536,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu Radar không hợp lệ.')
                 return self.reply(radar(BASE.parent/'radar.sqlite',body))
+            if self.path == '/listener':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(listener(BASE.parent/'listener.sqlite',body,heard_rows))
+            if self.path == '/storage':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(storage(BASE.parent,job,body,lambda: classify_rows(aggregate_rows())))
             if self.path == '/video':
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu video không hợp lệ.')
@@ -536,6 +601,9 @@ if __name__ == '__main__':
         if server.secret:
             server.sync_service = dbsync.Service(BASE.parent)
             threading.Thread(target=server.sync_service.loop,daemon=True).start()
+            server.job.on_rows = hear
+            watcher = Watcher(BASE.parent/'listener.sqlite', heard_stamp, heard_rows)
+            threading.Thread(target=watcher.loop,daemon=True).start()
             server.fanpage = Fanpage(BASE.parent/'fanpage.sqlite')
             threading.Thread(target=server.fanpage.loop,daemon=True).start()
         print(f'AquaIntel  http://127.0.0.1:{server.server_port}', flush=True)

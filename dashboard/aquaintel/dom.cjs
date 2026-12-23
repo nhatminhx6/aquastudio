@@ -34,6 +34,52 @@ function read(root, limit) {
       .map(n => n.innerText.trim()).filter(Boolean).join('\n') || null
     return null
   }
+  // Facebook writes "2 giờ", "Hôm qua lúc 10:43" or "16 tháng 12 lúc 10:43". Anything else is not a date.
+  const clock = raw => {
+    const s = (raw || '').normalize('NFC').toLowerCase().replace(/[\s\u00a0·]+/g, ' ').trim()
+    const now = new Date()
+    if (/^(?:vừa xong|just now)$/.test(s)) return [now, 'minute']
+    let m = s.match(/^(\d{1,2}) ?(phút|giờ|ngày|tuần|mins?|m|hrs?|hours?|h|days?|d|weeks?|w)(?: trước| ago)?$/)
+    if (m) {
+      const unit = /^(?:p|m)/.test(m[2]) ? 'minute' : /^(?:gi|h)/.test(m[2]) ? 'hour' : /^(?:ng|d)/.test(m[2]) ? 'day' : 'week'
+      return [new Date(now - m[1]*{minute:6e4, hour:36e5, day:864e5, week:6048e5}[unit]), unit]
+    }
+    const time = s.match(/(?:^|\D)(\d{1,2}):(\d{2})(?: ?([ap])m)?$/)
+    const hour = time ? time[1]%(time[3] ? 12 : 24)+(time[3]==='p' ? 12 : 0) : 12
+    const day = s.replace(/(?:,? ?(?:lúc|at))? ?\d{1,2}:\d{2}(?: ?[ap]m)?$/, '').replace(/^(?:thứ [^\d,]+|chủ nhật|(?:mon|tues|wednes|thurs|fri|satur|sun)day),? ?/, '')
+    if (/^(?:hôm qua|yesterday|hôm nay|today)$/.test(day) && time)
+      return [new Date(now.getFullYear(), now.getMonth(), now.getDate()-(/qua|yes/.test(day) ? 1 : 0), hour, time[2]), null]
+    const names = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
+    let d, month, year
+    if (m = day.match(/^(\d{1,2}) ?tháng ?(\d{1,2})(?:,? ?(\d{4}))?$/)) [d, month, year] = [m[1], m[2]-1, m[3]]
+    else if (m = day.match(/^(\d{1,2}) ([a-z]{3})[a-z]*(?:,? (\d{4}))?$/)) [d, month, year] = [m[1], names.indexOf(m[2]), m[3]]
+    else if (m = day.match(/^([a-z]{3})[a-z]* (\d{1,2})(?:,? (\d{4}))?$/)) [d, month, year] = [m[2], names.indexOf(m[1]), m[3]]
+    if (!d || month<0 || month>11 || d>31) return null
+    const date = new Date(year || now.getFullYear(), month, d, hour, time ? time[2] : 0)
+    // No year means the most recent such day.
+    if (!year && date-now>864e5) date.setFullYear(date.getFullYear()-1)
+    return [date, time ? null : 'day']
+  }
+  const written = el => {
+    const box = el === root && own(el, '[data-ad-preview="message"],[data-ad-comet-preview="message"],[data-ad-rendering-role="story_message"]')[0]
+    // Links after the message can belong to a shared, older post.
+    const links = own(el, 'a').filter(a => !box || box.compareDocumentPosition(a) & 2).slice(0, 12)
+    for (const a of links) {
+      // Signed-in posts draw the date as SVG and name it "24 phút, 24 phút trước, xem bài viết".
+      const label = a.getAttribute?.('aria-labelledby')
+      const parts = (label && document.getElementById(label)?.textContent || '').split(',')
+      for (const text of [a.getAttribute?.('aria-label'), a.innerText, ...parts.map((_, n) => parts.slice(0, parts.length-n).join(','))]) {
+        const found = clock(text)
+        if (found && Number.isFinite(+found[0])) return found
+      }
+    }
+    return null
+  }
+  const dated = el => {
+    const exact = timestamp(el)
+    const [at, precision] = exact ? [exact, null] : written(el) || [null, null]
+    return {published_at: at?.toISOString?.() || at, ...(precision ? {published_precision: precision} : {})}
+  }
   const timestamp = el => {
     const time = own(el, 'time[datetime],abbr[data-utime]')[0]
     if (!time && el === root) {
@@ -68,7 +114,7 @@ function read(root, limit) {
   return {
     observed_commenters: authors.length ? new Set(authors).size : null,
     truncated: /(?:xem thêm|see more)\s*$/i.test(text || '') ? true : null,
-    text, published_at: timestamp(root), images: [...new Set(images)],
+    text, ...dated(root), images: [...new Set(images)],
     reactions: reactions(strings) || (root.innerText || '').match(/(?:^|\n)(?:All reactions|Tất cả cảm xúc):\s*(\d[\d.,]*(?:K|M)?)(?=\n|$)/i)?.[1] || null,
     comment_count: metric(strings, /^([\d.,]+\s*(?:k|m|nghìn|triệu)?)\s+(?:comments?|bình luận)$/i),
     shares: metric(strings, /^([\d.,]+\s*(?:k|m|nghìn|triệu)?)\s+(?:shares?|lượt chia sẻ)$/i),
@@ -77,7 +123,7 @@ function read(root, limit) {
       const p = link && new URL(link.href).searchParams
       const reply = p?.get('reply_comment_id')
       return {id: reply || p?.get('comment_id') || null, parent_comment_id: reply ? p.get('comment_id') : null,
-        text: message(el), published_at: timestamp(el), reactions: reactions(labels(el))}
+        text: message(el), ...dated(el), reactions: reactions(labels(el))}
     }).filter(c => c.text || c.id) : null
   }
 }
