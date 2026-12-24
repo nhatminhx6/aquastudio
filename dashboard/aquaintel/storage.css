@@ -27,6 +27,11 @@
 #storeExtras{margin-top:10px}
 #storeExtras label{grid-template-columns:18px minmax(0,1fr) auto 150px;padding-inline:0}
 #storeExtras a{text-align:right}
+#storeCache{display:flex;align-items:center;gap:14px;margin-top:6px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+#storeCache[hidden]{display:none}
+#storeCache>div{flex:1;min-width:0}
+#storeCache small{display:block;margin-top:2px}
+#storeCache>:not(div){flex:none;white-space:nowrap}
 #storeBar{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:white;border:1px solid var(--line);box-shadow:0 6px 24px #163a4b26}
 #storeBar[hidden]{display:none}
 #storeChosen{flex:1;font-size:14px;font-weight:600;min-width:160px}

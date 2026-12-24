@@ -31,14 +31,24 @@ def validate(item: dict) -> tuple:
     return day.isoformat(), kind, category, name, milli, unit, price, total, note
 
 
-def ledger(path: Path, request: dict) -> list[dict]:
+def book(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path)) as db, db:
-        db.row_factory = sqlite3.Row
+    db = sqlite3.connect(path)
+    db.row_factory = sqlite3.Row
+    with db:
         db.execute('''CREATE TABLE IF NOT EXISTS entries (
             id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, kind TEXT, category TEXT,
             name TEXT, milli INTEGER, unit TEXT, price INTEGER, total INTEGER,
             note TEXT, revision INTEGER DEFAULT 1, removed INTEGER DEFAULT 0)''')
+        if db.execute('PRAGMA user_version').fetchone()[0] < 1:
+            # Prices were typed in thousands ("30" for 30k) while the app still read them as đồng.
+            db.execute('UPDATE entries SET price=price*1000,total=total*1000 WHERE price<1000')
+            db.execute('PRAGMA user_version=1')
+    return db
+
+
+def ledger(path: Path, request: dict) -> list[dict]:
+    with closing(book(path)) as db, db:
         action = request.get('action')
         if action == 'create':
             db.execute('INSERT INTO entries(day,kind,category,name,milli,unit,price,total,note) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -55,4 +65,5 @@ def ledger(path: Path, request: dict) -> list[dict]:
                 raise ValueError('Giao dịch đã thay đổi. Vui lòng tải lại sổ.')
         elif action != 'list':
             raise ValueError('Thao tác không hợp lệ.')
-        return [dict(row) for row in db.execute('SELECT * FROM entries WHERE removed=0 ORDER BY day DESC,id DESC')]
+        return [dict(row) for row in db.execute('''SELECT * FROM entries WHERE removed=0 AND kind IN ('in','out','fee')
+                                                 ORDER BY day DESC,id DESC''')]

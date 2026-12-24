@@ -14,7 +14,7 @@
   if(value===null)return 'Đã xóa hoặc đặt lại'
   if(key.startsWith('cash/')){
    const [day,kind,cat,name,qty,unit,price,total,note,removed]=value
-   return [removed?'Đã xóa':'',day,({in:'Thu',out:'Chi',fee:'Phí'})[kind],cat,name,qty/1000+' '+unit+' × '+price.toLocaleString('vi-VN')+' đ',total.toLocaleString('vi-VN')+' đ',note].filter(Boolean).join(' · ')
+   return [removed?'Đã xóa':'',day,({in:'Thu',out:'Chi',fee:'Phí',loss:'Cá chết',have:'Cá có sẵn'})[kind],cat,name,qty/1000+' '+unit+' × '+price.toLocaleString('vi-VN')+' đ',total.toLocaleString('vi-VN')+' đ',note].filter(Boolean).join(' · ')
   }
   if(key.startsWith('radar/'))return [value[0].text,value[0].url,value[2],value[1],value[3]].filter(Boolean).join('\n')
   if(key.startsWith('label/'))return [value[1],value[2].categories.join(', '),value[2].intents.join(', '),...value[2].entities.map(e=>e.name+' · '+e.category)].join('\n')

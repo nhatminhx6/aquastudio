@@ -73,7 +73,7 @@ class SyncTest(TestCase):
                 self.assertEqual(len(row['comments']),2)
                 self.assertEqual(len(ui.archives())+len(sync.remote_index(root)[0]),2)
         with patch.object(ui,'BASE',self.b/'ui'):
-            ui.exclude_aggregate(['42'])
+            ui.bury(['42'])
         self.run_sync(self.b)
         self.run_sync(self.a)
         with patch.object(ui,'BASE',self.a/'ui'):

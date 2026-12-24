@@ -3,7 +3,7 @@
  const e=id=>document.getElementById(id)
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  const number=n=>n.toLocaleString('vi-VN')
- const weight=b=>b>=1e6?(b/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' MB':number(Math.max(b?1:0,Math.round(b/1000)))+' KB'
+ const weight=b=>b>=1e9?(b/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+' GB':b>=1e6?(b/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' MB':number(Math.max(b?1:0,Math.round(b/1000)))+' KB'
  const labels={fish:'Cá cảnh',mixed:'Cá & mặt hàng khác',plants:'Cây thủy sinh',equipment:'Thiết bị',tanks:'Hồ cá',materials:'Vật liệu',consumables:'Vật tư tiêu hao',invertebrates:'Tôm, tép, ốc',other:'Khác',unknown:'Chưa xác định'}
  const kinds={scan:'Lượt quét',hunt:'Săn tin mới',import:'Bản nhập'}
  const chosen=new Set(),extra=new Set(),opened=new Set()
@@ -102,7 +102,28 @@
   render()
  }
  const request=()=>({parts:selected().map(p=>[p.key,p.day]),extras:[...extra]})
+ // The Mac app owns this cache. The web version has no Facebook window, so the row stays hidden.
+ async function cache(action){
+  const bytes=await window.webkit?.messageHandlers?.facebook?.postMessage({action})
+  if(typeof bytes!=='number')return null
+  e('storeCache').hidden=false
+  e('storeCacheSize').textContent=weight(bytes)
+  e('storeCacheClear').disabled=!bytes
+  return bytes
+ }
+ let cached=0
+ e('storeCacheClear').onclick=async()=>{
+  const button=e('storeCacheClear')
+  button.disabled=true;button.textContent='Đang dọn…';e('storeError').textContent='';e('storeDone').textContent=''
+  try{
+   const left=await cache('clearCache')
+   e('storeDone').textContent='Đã dọn '+weight(Math.max(0,cached-left))+' bộ nhớ đệm Facebook.'
+   cached=left
+  }catch(err){e('storeError').textContent='Chưa dọn được bộ nhớ đệm. '+(err.message||err);button.disabled=false}
+  button.textContent='Dọn bộ nhớ đệm'
+ }
  async function open(){
+  cache('cache').then(n=>{cached=n||0}).catch(()=>{}) // An app built before this button does not know the request.
   e('storeError').textContent='';e('storeDone').textContent=''
   try{accept(await api({action:'list'}))}catch(err){e('storeError').textContent=err.message}
  }

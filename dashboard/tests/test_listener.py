@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from aquaintel.listener import Watcher, listener, match, offer, phrases, unread
+from aquaintel.listener import connect, Watcher, listener, match, offer, phrases, unread
 from aquaintel.native import EmbeddedJob
 
 
@@ -37,6 +37,33 @@ class ListenerTest(TestCase):
         for bad in ('', ' , ', '3', 'a'*301):
             with self.assertRaises(ValueError):
                 phrases(bad)
+
+    def test_missing_letter(self):
+        for words in ('dàn 2 tần, dàn 3 tần', 'dan 2 tan, dan 3 tan', 'dàn 2 tầng, dàn 3 tầng'):
+            for text in ('Thanh lý dàn hồ 3 tầng', 'Pass giàn 2 tang', 'Bán dàn 2 tần', 'thanh ly dan ho 3 tan'):
+                self.assertTrue(match(text, 'sell', phrases(words)), (words, text))
+            self.assertIsNone(match('Bán dàn 4 tầng', 'sell', phrases(words)))
+
+    def test_misspelled(self):
+        for words, text in (
+                ('hồng mi', 'Bán hồng my 50k'), ('hồng mi', 'Bán hông mi'), ('hồng mi', 'Bán hổng mi'), ('hồng mi', 'Bán hồn mi size 4'),
+                ('hồng mi', 'Bán hồngmi'), ('hồng mi', 'Bán filla indo'), ('cá rồng', 'Pass ká rồng'), ('krishna', 'Pass karishna'),
+                ('krishna', 'Bán krisnha'), ('tủ sắt', 'Bán tủ xắt'), ('hồ cubic', 'Bán hồ cupic 40'), ('dàn hồ 2 tầng', 'Thanh lí dàng hồ 2 tần'),
+                ('dàn hồ 2 tầng', 'tl hồ dàn 2 tầng'),
+                # The keyword is the misspelled one.
+                ('hồng my', 'Bán hồng mi'), ('hồng my', 'Bán fila'), ('krisnha', 'Bán krisna'), ('hồ cupic', 'Bán hồ cubic')):
+            self.assertTrue(match(text, 'sell', phrases(words)), (words, text))
+        for words, text in (
+                ('congo', 'Bán hồ công ty'), ('cá hổ', 'Bán cá hồ'), ('cá hổ', 'Bán cá có size'), ('dàn hồ', 'Bán dọn hồ'), ('hồ kính', 'Bán hồ mình'),
+                ('2 tầng', 'Bán 2 tặng 1'), ('cá vàng', 'Bán cá vẫn khỏe'), ('timer', 'Bán tiger'), ('fila', 'Bán file'), ('dàn hồ 2 tầng', 'Bán dàng hồ 3 tần')):
+            self.assertIsNone(match(text, 'sell', phrases(words)), (words, text))
+
+    def test_search(self):
+        rows = [dict(id=1, text='Bán bộ hồ 2 tầng'), dict(id=2, text='Hỏi', comments=[dict(text='có hồng my nè')]), dict(id=3, text='Bán đèn')]
+        found = lambda words: listener(Path('unused'), dict(action='search', words=words), lambda: rows)['ids']
+        self.assertEqual(found('2 tần,3 tần'), ['1'])
+        self.assertEqual(found('fila, 2 tan'), ['1', '2'])
+        self.assertEqual(found('2'), [])
 
     def test_store(self):
         with TemporaryDirectory() as tmp:
@@ -102,6 +129,17 @@ class ListenerTest(TestCase):
             watcher.check()
             stamp[0] = 1
             watcher.check()
+            watcher.check()
+            self.assertEqual(unread(path), 1)
+            # After an update improves matching, old posts it newly finds stay quiet and new ones do not.
+            with connect(path) as db:
+                db.execute('PRAGMA user_version=0')
+                db.execute('DELETE FROM alerts')
+            watcher = Watcher(path, lambda: stamp[0], lambda: rows)
+            watcher.check()
+            self.assertEqual((unread(path), len(listener(path, dict(action='list'), lambda: rows)['alerts'])), (0, 1))
+            rows.append(dict(id='2', text='Bán dàn hồ 3 tầng', url=''))
+            stamp[0] = 2
             watcher.check()
             self.assertEqual(unread(path), 1)
 

@@ -207,3 +207,10 @@ Thêm đường truyền tự động Syncthing cho LAN và Internet, giữ SSH 
 - Máy đã ghép nối giữ lại bản lưu rỗng thay vì xóa thư mục: đồng bộ coi thư mục mất là hỏng dữ liệu. /archives bỏ qua bản rỗng.
 - Tin báo chuông đã xóa giữ dòng trống (payload NULL) để không báo lại từ bài đã lưu.
 - Kiểm thử: test_storage.py, xóa thử trên bản sao dữ liệu thật qua trình duyệt. Chưa thử với Mac mini thật.
+
+### 2026-12-24 · Kho cá
+
+- Tab #stock: aquaintel/stock.py, stock.js, stock.css. POST /stock với list, loss, have, assign, remove. Kho không có bảng riêng, mọi con số tính lại từ sổ.
+- Thêm hai loại dòng trong entries: loss (cá chết) và have (cá có sẵn), total luôn bằng 0. Lệnh list của ledger chỉ trả in / out / fee. Giữ nguyên định dạng đồng bộ để không phải nâng VERSION.
+- Hao hụt trỏ tới lô bằng uid trong sync_ids, ghi ở đầu ghi chú dạng [lô …], vì id khác nhau giữa các máy.
+- Kiểm thử: test_stock.py, bấm thử trên trình duyệt với bản sao sổ thật. Chưa thử trong WKWebView và với Mac mini thật.

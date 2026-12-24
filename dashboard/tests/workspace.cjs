@@ -2,11 +2,11 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const html=require('node:fs').readFileSync('aquaintel/ui.html','utf8')
 const code=html.split('<script>')[1].split('</script>')[0]
-test('twelve navigation targets and unique controls',()=>{
+test('thirteen navigation targets and unique controls',()=>{
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])
  assert.equal(ids.length,new Set(ids).size)
  const links=[...html.split('<nav>')[1].split('</nav>')[0].matchAll(/href="#([^"]+)"/g)]
- assert.equal(links.length,12)
+ assert.equal(links.length,13)
  for(const [,target] of links)assert.ok(ids.includes(target))
  for(const [,id] of code.matchAll(/\bel\('([^']+)'\)/g))assert.ok(ids.includes(id),id)
  new Function(code)
@@ -158,4 +158,12 @@ test('newer posts get a hotter color',()=>{
  assert.deepEqual([5,29,45,100,600,3000].map(m=>heatOf(at(m))),['h30','h30','h60','h180','h1440','old'])
  assert.equal(heatOf({seen_at:new Date().toISOString()}),'none')
  for(const [,id] of js.matchAll(/\be\('([^']+)'\)/g))assert.match(html,new RegExp('id="'+id+'"'),id)
+})
+test('the scan bar tells scanning, resting and idle apart',()=>{
+ const scanStatus=new Function(code.slice(code.indexOf('function scanStatus('),code.indexOf('function showScan('))+';return scanStatus')()
+ const plan={enabled:true,groups:['a','b','c'],results:[{}],next_at:null}
+ assert.deepEqual(scanStatus({active:true,rows:[1,2],options:{hunt:true},schedule:plan}),{title:'Đang săn tin mới',text:'Nhóm 2 / 3 · 2 bài mới'})
+ assert.deepEqual(scanStatus({active:true,rows:[1],options:{}}),{title:'Đang thu thập',text:'1 bài'})
+ assert.match(scanStatus({active:false,rows:[],schedule:{...plan,next_at:1798000000}}).text,/^Quét lại lúc \d\d:\d\d$/)
+ assert.equal(scanStatus({active:false,rows:[],schedule:{...plan,enabled:false}}),null)
 })

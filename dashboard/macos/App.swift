@@ -242,22 +242,11 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             }
             decisionHandler(.allow);return
         }
-        if let h=url.host, url.scheme=="https", h=="facebook.com" || h.hasSuffix(".facebook.com") {
-            if webView===source {decisionHandler(.allow);return}
-            if action.navigationType == .linkActivated {
-                if running.isEmpty {
-                    manual=true;show(true);status.stringValue="Facebook";source.load(URLRequest(url:url))
-                } else {
-                    // The embedded page is busy scanning.
-                    NSWorkspace.shared.open(url)
-                }
-            }
+        if webView===source, url.scheme=="https", let h=url.host, h=="facebook.com" || h.hasSuffix(".facebook.com") {
+            decisionHandler(.allow);return
         }
-        // User-activated public Radar links open in the default browser.
-        if webView===dashboard, url.scheme=="https", action.navigationType == .linkActivated,
-           let h=url.host, h != "facebook.com", !h.hasSuffix(".facebook.com") {
-            NSWorkspace.shared.open(url)
-        }
+        // Every link the user clicks opens in the default browser. The Facebook pane is only for signing in and scanning.
+        if webView===dashboard, url.scheme=="https", action.navigationType == .linkActivated {NSWorkspace.shared.open(url)}
         decisionHandler(.cancel)
     }
     func api(_ payload:Object?=nil) async throws -> Object {

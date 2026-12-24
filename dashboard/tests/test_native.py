@@ -62,27 +62,42 @@ class NativeTest(TestCase):
             finally:
                 server.shutdown()
 
-    def test_exclude(self):
+    def test_erase(self):
         from unittest.mock import patch
-        from aquaintel.ui import exclude_posts
+        from aquaintel.storage import erase_posts
         with TemporaryDirectory() as tmp, patch('aquaintel.ui.BASE',Path(tmp)/'ui'):
-            job = EmbeddedJob(Path(tmp)/'ui')
+            root = Path(tmp)
+            job = EmbeddedJob(root/'ui')
             job.start(dict(url='https://www.facebook.com/groups/demo/',limit=3,comments=True))
-            key = job.rec['key']
-            job.batch(dict(token=job.poll()['token'],rows=[dict(id='1',text='excludeMe')]))
+            job.batch(dict(token=job.poll()['token'],rows=[dict(id='1',text='eraseMe'),dict(id='2')]))
             with self.assertRaises(ValueError):
-                exclude_posts(job,key,['1'])
-            job.batch(dict(token=job.poll()['token'],rows=[dict(id='2'),dict(id='3')]))
-            with self.assertRaises(ValueError):
-                exclude_posts(job,key,['1','999'])
-            exclude_posts(job,key,['1','2'])
-            self.assertEqual([r['id'] for r in job.rows()],['3'])
-            self.assertNotIn('excludeMe',(job.output/'posts.csv').read_text())
-            self.assertEqual(json.loads((job.output/'stats.json').read_text())['posts'],1)
-            job=EmbeddedJob(Path(tmp)/'ui')
-            job.start({},True)
-            self.assertEqual(set(job.poll()['excluded']),{'1','2'})
-            job.batch(dict(token=job.poll()['token'],rows=[dict(id='1'),dict(id='4'),dict(id='5')]))
-            self.assertEqual([r['id'] for r in job.rows()],['3','4','5'])
-            exclude_posts(job,key,['3'])
-            self.assertEqual(len(job.rows()),2)
+                erase_posts(root,job,['1','999'])
+            erase_posts(root,job,['1'])
+            self.assertTrue(job.state()['active'])
+            self.assertEqual([r['id'] for r in job.rows()],['2'])
+            self.assertFalse(any(b'eraseMe' in f.read_bytes() for f in job.output.iterdir()))
+            self.assertIn('1',job.poll()['excluded'])
+            heard = []
+            job.on_rows = heard.extend
+            job.batch(dict(token=job.poll()['token'],rows=[dict(id='1',text='eraseMe'),dict(id='4')]))
+            self.assertEqual(([r['id'] for r in job.rows()],[r['id'] for r in heard]),(['2','4'],['4']))
+            erase_posts(root,job,['2','4'])
+            self.assertEqual(job.rows(),[])
+            job.batch(dict(token=job.poll()['token'],rows=[dict(id='5')]))
+            self.assertEqual([r['id'] for r in job.rows()],['5'])
+
+    def test_hunting_skips_erased(self):
+        from unittest.mock import patch
+        from aquaintel.storage import erase_posts
+        with TemporaryDirectory() as tmp, patch('aquaintel.ui.BASE',Path(tmp)/'ui'):
+            root = Path(tmp)
+            job = EmbeddedJob(root/'ui')
+            job.schedule(dict(urls=['https://www.facebook.com/groups/demo/'],minutes=3,hunt=True,limit=50,comments=True))
+            job.batch(dict(token=job.poll()['token'],rows=[dict(id='1',text='rác'),dict(id='2',text='cá')]))
+            erase_posts(root,job,['1'])
+            job.batch(dict(token=job.poll()['token'],done=True))
+            job.rec['schedule']['next_at'] = 0
+            job.batch(dict(token=job.poll()['token'],rows=[dict(id='1',text='rác'),dict(id='3',text='mới')]))
+            self.assertEqual([r['id'] for r in job.rows()],['2','3'])
+            self.assertEqual(job.rec['fresh'],['3'])
+            self.assertIn('1',job.poll()['seen'])

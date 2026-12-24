@@ -12,11 +12,13 @@ test('cash cards reflect signed amounts and period selection',async()=>{
  await new Promise(resolve=>setImmediate(resolve))
  elements.cashMonth.value='2025-01'
  elements.cashMonth.onchange()
- assert.equal(elements.netCash.textContent,'350.000 ₫')
- assert.equal(elements.cashOut.textContent,'850.000 ₫')
+ assert.equal(elements.netCash.textContent,'350k')
+ assert.equal(elements.cashOut.textContent,'850k')
+ assert.deepEqual([elements.outTotal.textContent,elements.inTotal.textContent],['−850k','+1.200k'])
+ assert.deepEqual([elements.outCount.textContent,elements.inCount.textContent],['1–2 / 2 giao dịch','1–1 / 1 giao dịch'])
  elements.cashMonth.value='2025-02'
  elements.cashMonth.onchange()
- assert.equal(elements.netCash.textContent,'0 ₫')
+ assert.equal(elements.netCash.textContent,'0k')
 })
 
 test('entry dialog switches units, previews quantity times price and simplifies fees',()=>{
@@ -34,7 +36,11 @@ test('entry dialog switches units, previews quantity times price and simplifies 
  food.onclick()
  assert.equal(fields.unit.value,'gói')
  fields.qty.value='3';fields.price.value='80k';fields.price.oninput();nodes.entryForm.oninput()
- assert.equal(nodes.entryAmount.textContent,'240.000 ₫')
+ assert.equal(nodes.entryAmount.textContent,'240k')
+ for(const [typed,shown,total] of [['80','80','240k'],['1200','1.200','3.600k'],['1.2000','12.000','36.000k'],['2.','2,','6k'],['2,5','2,5','7,5k'],['','','0k']]){
+  fields.price.value=typed;fields.price.oninput();nodes.entryForm.oninput()
+  assert.deepEqual([fields.price.value,nodes.entryAmount.textContent],[shown,total],typed)
+ }
  adds[2].onclick()
  assert.equal(nodes.qtyBox.hidden,true)
  assert.equal(fields.unit.value,'lần')

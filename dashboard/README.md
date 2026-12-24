@@ -67,7 +67,7 @@ python -m aquaintel import-feed --input data/20261216/feed.json --url https://ww
 
 ## Khảo sát nhu cầu
 
-**Dữ liệu tích lũy:** Tổng quan, Bảng giá, Bài viết và Nhu cầu mặc định dùng tất cả bản lưu mà app nhận diện (các lượt UI, bản nhập và bản thu thập CLI chuẩn). Gộp theo ID bài, cập nhật chỉ số theo lần thu thập gần nhất có giá trị (không cộng dồn lượt tương tác), hợp nhất bình luận đã quan sát và giữ các dòng giá của nội dung không đổi. Nếu nội dung giá thay đổi, không hiển thị lại giá cũ như giá hiện tại. Mỗi lượt vẫn được lưu riêng và chọn được ở bộ lọc Bản dữ liệu. CSV/JSON ở chế độ tích lũy xuất bản đã gộp. Nút Ẩn chỉ ẩn ID khỏi chế độ tích lũy, kể cả khi thu thập lại, không xóa các bản thu thập riêng.
+**Dữ liệu tích lũy:** Tổng quan, Bảng giá, Bài viết và Nhu cầu mặc định dùng tất cả bản lưu mà app nhận diện (các lượt UI, bản nhập và bản thu thập CLI chuẩn). Gộp theo ID bài, cập nhật chỉ số theo lần thu thập gần nhất có giá trị (không cộng dồn lượt tương tác), hợp nhất bình luận đã quan sát và giữ các dòng giá của nội dung không đổi. Nếu nội dung giá thay đổi, không hiển thị lại giá cũ như giá hiện tại. Mỗi lượt vẫn được lưu riêng và chọn được ở bộ lọc Bản dữ liệu. CSV/JSON ở chế độ tích lũy xuất bản đã gộp. Nút **Xóa** xóa vĩnh viễn bài khỏi mọi lượt quét trên máy, kể cả khi đang quét. Tick nhiều bài, hoặc bấm **Chọn cả … bài đang lọc**, để xóa một lần. App chỉ giữ lại ID của bài đã xóa để không lưu lại khi quét tiếp.
 
 Trong Thu thập, tên cá là bộ lọc tùy chọn cho cả Giá cá và Nhu cầu. Để trống để tự nhận diện từ nội dung bài và bình luận (nếu bật); Giá cá vẫn chỉ lưu bài có giá rõ, kể cả giá chưa nhận diện được tên cá. Tên tự suy ra cần kiểm tra bằng chứng gốc. Để giới hạn dòng cá, nhập tên cách nhau bằng dấu phẩy, ví dụ `Congo, Hồng mi bóng đêm, Cá cầu vồng | Rainbowfish` (dấu `|` dành cho bí danh trong Nhu cầu). Chọn Khám phá để thu ứng viên mới và duyệt chúng trong Nhu cầu.
 
@@ -75,7 +75,18 @@ Trong Nhu cầu, nhập lại tên để quét cả bản lưu cũ, hoặc để
 
 ## Sổ thu chi
 
-Mở Nhập / Bán. Chọn Nhập hàng, Bán hàng hoặc Chi phí và ghi khoản đã thanh toán theo ngày, nhóm hàng, số lượng và đơn giá VND. Ghi phí riêng để tránh tính hai lần. Các thẻ tổng và biểu đồ dùng khoảng thời gian ở đầu trang. Bộ lọc trong lịch sử chỉ đổi danh sách. Sửa giao dịch để chỉnh hoặc xóa mềm. Sổ không quản lý tồn kho, công nợ hay lợi nhuận. Thoát app trước khi sao lưu riêng data/cashbook.sqlite. Chạy kiểm thử bằng `.venv/bin/python -m unittest discover -s tests` và `node --test tests/*.cjs`.
+Mở Nhập / Bán. Chọn Nhập hàng, Bán hàng hoặc Chi phí và ghi khoản đã thanh toán theo ngày, nhóm hàng, số lượng và đơn giá. Tiền trong sổ tính bằng nghìn đồng: gõ 120 là 120k, 2,5 là 2.500 đồng. Ghi phí riêng để tránh tính hai lần. Các thẻ tổng và biểu đồ dùng khoảng thời gian ở đầu trang. Lịch sử chia hai cột: nhập hàng và chi phí bên trái, bán hàng bên phải, mỗi cột có tổng riêng. Bộ lọc trong lịch sử chỉ đổi danh sách và tổng của hai cột. Sửa giao dịch để chỉnh hoặc xóa mềm. Tồn kho và lãi của cá xem trong Kho cá. Sổ không quản lý công nợ. Thoát app trước khi sao lưu riêng data/cashbook.sqlite. Chạy kiểm thử bằng `.venv/bin/python -m unittest discover -s tests` và `node --test tests/*.cjs`.
+
+## Kho cá
+
+Tab **Kho cá** tính số cá còn lại, vốn thật và lãi từ giao dịch nhóm Cá trong Nhập / Bán. Không cần nhập lại.
+
+- Mỗi lần nhập là một lô. Bán ra trừ lô cũ nhất trước, chỉ trừ lô có ngày nhập không sau ngày bán. 1 cặp tính là 2 con.
+- **Ghi hao hụt** trong từng lô. Vốn của con chết chia đều cho con còn sống: nhập 100 con giá 20k, chết 15 thì vốn thật là 23,5k/con. Lô chết hết tính thẳng vào lỗ.
+- **Cá có sẵn** dành cho cá đã nuôi trước khi dùng app, không ghi vào tiền chi.
+- Tên được khớp không phân biệt hoa thường và chữ "cá" ở đầu. Đơn bán không khớp nằm ở **Đơn bán chưa khớp kho**, tiền chưa tính vào lãi. Chọn dòng cá để trừ kho, tên cũ được giữ trong ghi chú của giao dịch.
+- Lãi đã trừ vốn, cá chết và chi phí nhóm Cá. Chưa trừ thức ăn và phụ kiện.
+- Hao hụt và cá có sẵn nằm trong data/cashbook.sqlite, đồng bộ cùng sổ. Cập nhật app trên cả Mac mini, vì bản cũ hiện các mục này thành dòng 0k trong lịch sử.
 
 ## Customer Intent Radar — Khách tiềm năng ngoài Facebook
 
@@ -94,11 +105,14 @@ Tài liệu adapter: [YouTube search.list](https://developers.google.com/youtube
 Tab **Thông báo** (hình chuông) báo khi có tin khớp món anh đang theo dõi. Chỉ hiện số trên chuông trong app, không dùng thông báo macOS và không phát âm thanh.
 
 - **Có người tìm mua:** cho hàng anh bán, ví dụ `hồng mi`. **Có người rao bán:** cho món anh cần mua, ví dụ `dàn hồ 2 tầng, dàn hồ 3 tầng`. Dấu phẩy ngăn các lựa chọn, khớp một là báo.
-- Hiểu có dấu và không dấu, giàn / dàn / kệ, bể / hồ, `2-3 tầng`, và tên gọi khác của một số dòng cá (hồng mi = fila = hmbd). Phần Nhận cả liệt kê các tên được thêm.
+- Hiểu có dấu và không dấu, giàn / dàn / kệ, bể / hồ, `2-3 tầng`, gõ thiếu chữ như `2 tần`, và tên gọi khác của một số dòng cá (hồng mi = fila = hmbd). Phần Nhận cả liệt kê các tên được thêm.
+- Ô tìm ở tab **Dữ liệu** cũng hiểu dấu phẩy, tên gọi khác và chữ sai như dưới đây.
+- Nhận cả từ khóa lẫn bài viết sai chính tả: lẫn âm (hồng my, dàng hồ, tủ xắt), thiếu dấu, viết dính (hồngmi), sai tên nước ngoài (karishna, filla). Mỗi từ khóa chỉ cho sai một chữ, để hồ kính không thành hồ mình.
 - Nguồn là bài và bình luận nhóm Facebook lúc quét, bản đồng bộ từ máy khác và tín hiệu trong Khách tiềm năng. Bài bị bộ lọc Giá cá hoặc Nhu cầu bỏ qua vẫn được nghe. Muốn nghe liên tục cần bật **Thu thập định kỳ** và mở app.
 - **Mọi bài**: để trống ô tìm thì hiện hết bài đã lưu, mới nhất trước. Gõ tên món là lọc ngay, chọn thêm Có người tìm mua hoặc Có người rao bán nếu cần. Chỉ món đã bấm **Báo chuông món này** mới làm chuông hiện số.
 - Bấm **Trong 30 phút**, **Trong 1 giờ**, **Trong 3 giờ**, **Trong 24 giờ** hoặc **Cũ hơn** để chỉ xem bài trong khoảng đó, bấm lần nữa để bỏ lọc. Chỉ dòng thời gian của mỗi bài có màu.
 - Hiểu cách viết trong nhóm cá: “cần +” là mua, “cần -” và “em -4 con” là bán.
+- Mở tab Thông báo khi có tin mới thì app hiện luôn các tin đó và số đỏ tự mất. Tin mới vẫn giữ chấm đỏ cho tới lần mở tab sau.
 - Khi thêm hoặc sửa một mục, tin cũ khớp được liệt kê nhưng không tính vào số trên chuông. Bài đăng lại y nguyên chỉ báo một lần cho mỗi mục.
 - Ý mua / bán được đoán bằng luật từ ngữ, có thể sai với câu mơ hồ. Facebook không cho biết ngày đăng nên bài cũ lần đầu quét tới vẫn báo là mới.
 - Dữ liệu nằm riêng trong `data/listener.sqlite`, không đồng bộ giữa các máy.
@@ -110,6 +124,8 @@ Tab **Fanpage** soạn hoặc tự gửi câu trả lời cho tin nhắn và bì
 ## Phân loại thị trường
 
 Xem [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md): kiến trúc, taxonomy, quy tắc, thư viện, lưu kết quả, API, hướng dẫn duyệt nhãn và lộ trình huấn luyện. Tab Bài viết / Thu thập có nhóm sản phẩm, mục đích và sửa nhãn; Tổng quan có thống kê theo nhóm. Chọn Tất cả để lưu đầy đủ trước khi lọc. AI là lựa chọn chủ động từng bài.
+
+Khi app đang quét, một thanh màu cam có biểu tượng xoay hiện trên cùng ở mọi tab. Giữa hai vòng, thanh chuyển xám và ghi giờ quét lại. Bấm vào thanh để mở Thu thập.
 
 ### Săn tin mới
 
@@ -130,13 +146,14 @@ Trong **Thu thập**, phần **Tài khoản Facebook để thu thập** liệt k
 Tab **Kho dữ liệu** cho biết mỗi ngày lưu được bao nhiêu bài mới, thuộc nhóm hàng nào, bao nhiêu tin tìm mua, rao bán, có giá, và chiếm bao nhiêu dung lượng.
 
 - Chọn cả ngày, từng lượt quét, lọc theo nhóm hoặc dùng **Chọn nhanh** (cũ hơn 3, 7, 30 ngày). Có thể xóa riêng tin báo chuông và tín hiệu Khách tiềm năng. Sổ thu chi, video và Fanpage chỉ xem dung lượng, quản lý trong tab của chúng.
-- Hộp xác nhận ghi rõ bao nhiêu bài mất hẳn và bao nhiêu bài vẫn còn vì có trong lượt khác. Xóa ở đây là xóa file, **không hoàn tác được**. Nút Ẩn trong tab Dữ liệu thì chỉ ẩn.
+- Hộp xác nhận ghi rõ bao nhiêu bài mất hẳn và bao nhiêu bài vẫn còn vì có trong lượt khác. Xóa ở đây là xóa file, **không hoàn tác được**. Khác với nút Xóa từng bài trong tab Dữ liệu, bài xóa theo lượt ở đây có thể được lưu lại.
+- **Dọn bộ nhớ đệm** xóa ảnh, video và file trang web mà khung Facebook giữ lại của mọi tài khoản. Bài đã lưu và phiên đăng nhập vẫn còn.
 - Không xóa được lượt đang quét. Bài đã xóa mà còn trên Facebook có thể được lưu lại khi quét lại nhóm.
 - Nếu đã ghép nối Mac mini, bản sao trên máy kia cũng bị xóa ở lần đồng bộ sau.
 
 ### Khung Facebook
 
-Khi quét, Facebook chạy phía sau giao diện nên không chiếm chỗ. Khung chỉ tự hiện khi cần đăng nhập hoặc xác minh, xong thì tự ẩn. Muốn xem quá trình quét, bấm Cmd+Shift+F hoặc menu **Hiển thị**. Khi đang quét, **Xem bài** mở bằng trình duyệt mặc định.
+Khi quét, Facebook chạy phía sau giao diện nên không chiếm chỗ. Khung chỉ tự hiện khi cần đăng nhập hoặc xác minh, xong thì tự ẩn. Muốn xem quá trình quét, bấm Cmd+Shift+F hoặc menu **Hiển thị**. **Xem bài** và mọi link khác luôn mở bằng trình duyệt mặc định.
 
 ### Ngày giờ của bài
 

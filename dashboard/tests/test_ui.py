@@ -92,7 +92,8 @@ class ArchiveTest(unittest.TestCase):
 
     def test_accumulated_data_updates_and_preserves_snapshots(self):
         import json
-        from aquaintel.ui import aggregate_rows, aggregate_export, exclude_posts
+        from aquaintel.ui import aggregate_rows, aggregate_export
+        from aquaintel.storage import erase_posts
         from aquaintel.native import EmbeddedJob
         with tempfile.TemporaryDirectory() as tmp, patch('aquaintel.ui.BASE', Path(tmp)/'ui'):
             root = Path(tmp)
@@ -138,12 +139,15 @@ class ArchiveTest(unittest.TestCase):
             handler.path = '/archive/rows/*'
             Handler.do_GET(handler)
             self.assertEqual(len(handler.reply.call_args.args[0]),4)
-            exclude_posts(EmbeddedJob(root/'ui'), '*', ['1'])
-            self.assertEqual({r['id'] for r in aggregate_rows()},{'2','3','4'})
-            self.assertEqual(len(json.loads((old/'posts.json').read_text())),3)
-            self.assertEqual(len(json.loads((new/'posts.json').read_text())),3)
+            erase_posts(root, EmbeddedJob(root/'ui'), ['1', '2'])
+            self.assertEqual({r['id'] for r in aggregate_rows()},{'3','4'})
+            for folder, left in ((old, 1), (new, 2)):
+                self.assertEqual(len(json.loads((folder/'posts.json').read_text())),left)
+                self.assertFalse(any('Congo 90k'.encode() in f.read_bytes() for f in folder.iterdir()))
             snapshot('future',[dict(id='1',text='Congo 95k'),dict(id='5',text='Cá neon')])
-            self.assertEqual({r['id'] for r in aggregate_rows()},{'2','3','4','5'})
+            self.assertEqual({r['id'] for r in aggregate_rows()},{'3','4','5'})
+            erase_posts(root, EmbeddedJob(root/'ui'), ['3'])
+            self.assertFalse(old.exists())
 
     def test_archive_evidence_matches_source_only(self):
         from aquaintel.ui import archives, archive_rows

@@ -3,7 +3,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.request import Request, urlopen
+from contextlib import closing
 import json
+import sqlite3
 import threading
 
 from aquaintel.ledger import ledger
@@ -28,6 +30,15 @@ class TestLedger(TestCase):
             ledger(self.path,change)
         ledger(self.path,dict(action='remove',revision=2,id=row['id']))
         self.assertEqual(ledger(self.path,dict(action='list')),[])
+
+    def test_old_prices_become_thousands_once(self):
+        ledger(self.path,self.item)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO entries(day,kind,category,name,milli,unit,price,total,note) VALUES('2026-01-04','in','Cá','Fila',30000,'con',30,900,'')")
+            db.execute('PRAGMA user_version=0')
+        for _ in range(2):
+            rows=ledger(self.path,dict(action='list'))
+            self.assertEqual([(r['price'],r['total']) for r in rows],[(80000,800000),(30000,900000)])
 
     def test_validation(self):
         for invalid in [dict(day='2999-02-01'),dict(qty='-1'),dict(price=1.5),dict(qty='0.001',price=1),dict(name='  '),dict(kind='none'),dict(qty='0')]:

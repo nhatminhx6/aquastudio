@@ -4,10 +4,12 @@
  const label={in:'Bán hàng',out:'Nhập hàng',fee:'Chi phí'}
  const unit={'Cá':'con','Phụ kiện':'cái','Thức ăn':'gói'}
  const number=n=>n.toLocaleString('vi-VN')
- const money=n=>number(n)+' ₫'
+ // Stored in đồng, shown and typed in thousands.
+ const thousands=n=>(n/1000).toLocaleString('vi-VN',{maximumFractionDigits:3})
+ const money=n=>thousands(n)+'k'
  const today=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10)
  const node=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
- let rows=[],span='month',index=0,editing=null,saving=false,version=0
+ let rows=[],span='month',pages={out:0,in:0},editing=null,saving=false,version=0
  const month=$('cashMonth')
  month.value=today().slice(0,7)
  function error(id,message=''){$(id).textContent=message;$(id).hidden=!message}
@@ -21,6 +23,7 @@
  window.openLedger=()=>{
   if(!saving)request({action:'list'}).catch(()=>error('cashError','Chưa đọc được sổ. Hãy mở lại AquaIntel để tải bản mới.'))
  }
+ const first=()=>{pages={out:0,in:0}}
  const sum=(list,kind)=>list.reduce((n,r)=>n+(r.kind===kind?r.total:0),0)
  function draw(){
   for(const b of document.querySelectorAll('[data-span]'))b.classList.toggle('picked',b.dataset.span===span)
@@ -51,36 +54,40 @@
    chart.append(box)
   }
   const q=$('cashSearch').value.trim().toLowerCase()
-  const list=active.filter(r=>(!$('cashCategory').value||r.category===$('cashCategory').value)&&
-   (!$('cashType').value||r.kind===$('cashType').value)&&(r.name+' '+r.note).toLowerCase().includes(q))
-  index=Math.max(0,Math.min(index,Math.ceil(list.length/8)-1))
-  const body=$('cashRows'),start=index*8
+  const list=active.filter(r=>(!$('cashCategory').value||r.category===$('cashCategory').value)&&(r.name+' '+r.note).toLowerCase().includes(q))
+  for(const side of ['out','in'])column(side,list.filter(r=>(r.kind==='in')===(side==='in')))
+ }
+ // Money out (stock and fees) on the left, sales on the right. Each side has its own pages.
+ function column(side,list){
+  pages[side]=Math.max(0,Math.min(pages[side],Math.ceil(list.length/8)-1))
+  const body=$(side+'Rows'),start=pages[side]*8,sign=side==='in'?'+':'−'
   body.replaceChildren()
   for(const r of list.slice(start,start+8)){
    const tr=body.insertRow()
    tr.insertCell().textContent=r.day.split('-').reverse().join('/')
-   tr.insertCell().textContent=label[r.kind]
-   tr.insertCell().append(node('b',r.name),node('small',[r.category,r.note].filter(Boolean).join(' · ')))
-   tr.insertCell().textContent=number(r.milli/1000)+' '+r.unit
-   tr.insertCell().textContent=money(r.price)
+   tr.insertCell().append(node('b',r.name),node('small',[r.kind==='fee'&&label.fee,r.category,r.note].filter(Boolean).join(' · ')))
    const signed=tr.insertCell()
-   signed.className=r.kind==='in'?'positive':'negative'
-   signed.textContent=(r.kind==='in'?'+':'−')+money(r.total)
+   signed.append(node('b',sign+money(r.total),side==='in'?'positive':'negative'),node('small',number(r.milli/1000)+' '+r.unit+' × '+money(r.price)))
    const edit=node('button','Sửa')
    edit.onclick=()=>open(r.kind,r);tr.insertCell().append(edit)
   }
-  $('cashCount').textContent=list.length?(start+1)+'–'+Math.min(start+8,list.length)+' / '+list.length+' giao dịch':
-   active.length?'Không có giao dịch khớp bộ lọc.':'Chưa có giao dịch trong kỳ. Chọn Nhập hàng hoặc Bán hàng để bắt đầu.'
-  $('cashBack').disabled=!index
-  $('cashNext').disabled=start+8>=list.length
+  $(side+'Total').textContent=list.length?sign+money(list.reduce((n,r)=>n+r.total,0)):''
+  $(side+'Table').hidden=!list.length
+  $(side+'Count').textContent=list.length?(start+1)+'–'+Math.min(start+8,list.length)+' / '+list.length+' giao dịch':
+   $('cashSearch').value.trim()||$('cashCategory').value?'Không có giao dịch khớp bộ lọc.':side==='in'?'Chưa bán đơn nào trong kỳ.':'Chưa nhập hàng trong kỳ.'
+  $(side+'Back').hidden=$(side+'Next').hidden=list.length<=8
+  $(side+'Back').disabled=!pages[side]
+  $(side+'Next').disabled=start+8>=list.length
  }
  for(const b of document.querySelectorAll('[data-span]'))b.onclick=()=>{
-  span=b.dataset.span;month.value=span==='month'?today().slice(0,7):'';index=0;draw()
+  span=b.dataset.span;month.value=span==='month'?today().slice(0,7):'';first();draw()
  }
- month.onchange=()=>{span=month.value===today().slice(0,7)?'month':month.value?'custom':'all';index=0;draw()}
- for(const id of ['cashSearch','cashType','cashCategory'])$(id).oninput=()=>{index=0;draw()}
- $('cashBack').onclick=()=>{index--;draw()}
- $('cashNext').onclick=()=>{index++;draw()}
+ month.onchange=()=>{span=month.value===today().slice(0,7)?'month':month.value?'custom':'all';first();draw()}
+ for(const id of ['cashSearch','cashCategory'])$(id).oninput=()=>{first();draw()}
+ for(const side of ['out','in']){
+  $(side+'Back').onclick=()=>{pages[side]--;draw()}
+  $(side+'Next').onclick=()=>{pages[side]++;draw()}
+ }
  const categories=document.querySelectorAll('[data-cat]')
  function suggest(){
   for(const b of categories)b.setAttribute('aria-pressed',String(b.dataset.cat===fields.category.value))
@@ -99,7 +106,7 @@
   fields.qty.value=r?r.milli/1000:1
   if(r){
    for(const k of ['name','unit','category','note'])fields[k].value=r[k]
-   fields.price.value=number(r.price)
+   fields.price.value=thousands(r.price)
   }else defaults()
   suggest()
   $('changeKind').hidden=!r
@@ -108,6 +115,11 @@
   preview();dialog.showModal();fields.namedItem('name').focus()
  }
  for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>open(b.dataset.add)
+ // Kho cá opens the same form, with the fish already named so the sale matches its stock.
+ window.openEntry=(kind,name='',unit='con')=>{
+  open(kind)
+  if(name){fields.namedItem('name').value=name;fields.unit.value=unit;preview();fields.qty.focus()}
+ }
  for(const b of categories)b.onclick=()=>{
   if(fields.category.value===b.dataset.cat)return
   fields.category.value=b.dataset.cat
@@ -117,7 +129,7 @@
  $('entryCancel').onclick=()=>dialog.close()
  $('entryClose').onclick=()=>dialog.close()
  dialog.oncancel=e=>{if(saving)e.preventDefault()}
- const price=()=>Number(fields.price.value.replaceAll('.',''))
+ const price=()=>Math.round(Number(fields.price.value.replaceAll('.','').replace(',','.'))*1000)
  function preview(){
   const kind=fields.kind.value,fee=kind==='fee',simple=fee&&!editing
   form.dataset.flow=kind
@@ -136,15 +148,17 @@
   $('entryAmount').textContent=valid?money(Math.round(total)):money(0)
  }
  fields.price.oninput=()=>{
-  const value=fields.price.value.trim()
-  if(!/^(?:[0-9. ]+k?)?$/i.test(value)){
-   fields.price.setCustomValidity('Nhập số đồng, ví dụ 120000 hoặc 120k.')
+  // Dots only group digits, so a dot typed last is meant as the decimal comma.
+  const value=fields.price.value.replace(/[\sk]/gi,'').replace(/\.$/,',')
+  const [,whole,rest='']=/^([\d.]*\d)(,\d{0,3})?$/.exec(value)||[]
+  if(value&&!whole){
+   fields.price.setCustomValidity('Nhập theo nghìn, ví dụ 120 là 120k, 2,5 là 2.500 đồng.')
    return
   }
-  const raw=value.replace(/\D/g,'')+(/k$/i.test(value)?'000':'')
-  if(Number(raw)>1e12){fields.price.setCustomValidity('Đơn giá quá lớn.');return}
+  const raw=Number((whole||'').replaceAll('.',''))
+  if(raw>1e9){fields.price.setCustomValidity('Đơn giá quá lớn.');return}
   fields.price.setCustomValidity('')
-  fields.price.value=raw?number(Number(raw)):''
+  fields.price.value=value?number(raw)+rest:''
  }
  form.oninput=preview
  async function save(remove){
@@ -160,8 +174,8 @@
     if(!data.day.startsWith(span==='day'?today():span==='all'?'':month.value)){
      month.value=data.day.slice(0,7);span='custom'
     }
-    for(const id of ['cashSearch','cashType','cashCategory'])$(id).value=''
-    index=0
+    for(const id of ['cashSearch','cashCategory'])$(id).value=''
+    first()
    }
    draw();dialog.close()
   }catch(e){error('entryError',e.message)}

@@ -27,12 +27,18 @@
 .chartValue{display:flex;align-items:center;font-size:13px;gap:10px}
 .chartValue span{min-width:88px;text-align:right}
 #cash .table{margin:10px 0}
-#cash table{min-width:730px;font-size:14px}
-#cash :is(td,th){padding:8px;white-space:nowrap}
-#cash td:nth-child(3){max-width:260px;overflow-wrap:anywhere;white-space:normal}
+#cash table{min-width:0;width:100%;font-size:14px}
+/* Two columns when each keeps a readable width, otherwise one above the other. */
+.cashSides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:14px;align-items:start}
+.cashSide{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px}
+.cashSide>.row{margin:0;justify-content:space-between}
+.cashSide h3{margin:0;font-size:15px}
+.cashSide>.row b{font-size:16px}
+#cash :is(td,th){padding:8px 6px;white-space:nowrap;font-size:13px}
+#cash td:nth-child(2){width:99%;min-width:80px;overflow-wrap:anywhere;white-space:normal}
+#cash td b{font-size:14px}
 #cash td small{display:block}
-#cash :is(th,td):nth-child(n+4){text-align:right}
-#cash td:nth-child(6){font-weight:700}
+#cash :is(th,td):nth-child(n+3){text-align:right}
 #cash td button{border:0;color:#006e66;padding:5px 9px;background:#ecf6f5}
 .cashfoot small{margin-right:auto}
 @media(max-width:970px){header{padding:12px 3%}nav{margin-left:0}nav a{padding:7px 9px}.cashgrid article{padding:12px}#cashChart{gap:12px}}

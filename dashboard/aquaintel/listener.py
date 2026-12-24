@@ -11,6 +11,7 @@ from functools import lru_cache
 
 from .classification import TAXONOMY
 from .prices import PRICE, fold, sign
+from .spelling import typo
 
 # What the poster is doing, not what the owner of this app is doing.
 KINDS = {'any': 'Mọi tin', 'buy': 'Có người tìm mua', 'sell': 'Có người rao bán'}
@@ -18,7 +19,10 @@ KINDS = {'any': 'Mọi tin', 'buy': 'Có người tìm mua', 'sell': 'Có ngư�
 SAME = ('Hồng mi bóng đêm', 'Congo', 'Cá dĩa', 'Cá thần tiên', 'Cá bảy màu', 'Sóc đầu đỏ', 'Cá tứ vân',
         'Krishna', 'Asiatica', 'Rubro', 'Tambra', 'Auranti', 'Diamond', 'Ranchu', 'Oranda', 'Lan thọ')
 WORDS = {'giàn': 'dàn', 'gian': 'dan', 'kệ': 'dàn', 'ke': 'dan', 'bể': 'hồ', 'be': 'ho', 'kiếng': 'kính', 'kieng': 'kinh',
-         'hai': '2', 'ba': '3', 'bốn': '4', 'bon': '4'}
+         'hai': '2', 'ba': '3', 'bốn': '4', 'bon': '4',
+         'tần': 'tầng'}
+# Bump when matching improves, so posts it newly finds in old data do not light the bell.
+MATCHING = 2
 
 CLOSED = re.compile(r'\b(?:da (?:chot|ban|bay|mua|co chu|tim duoc|du)|het hang|khong (?:can )?mua|ngung ban)\b')
 # Sellers also write "ai cần mua ib" and "tìm chủ mới".
@@ -27,7 +31,7 @@ BUY = re.compile(r'\b(?:(?:can|tim|muon|xin|thu|hoi|dang can) mua|(?:can|dang|mu
                  r'(?:ai|nao) (?:con |dang )?(?:ban|du|de lai)|can \d+|'
                  r'(?:ai|nao)(?: \w+){0,4}? (?:pass|nhuong|thanh ly|chia(?! se)|co(?! (?:hung|dieu kien|duyen|ib|kinh nghiem)))|'
                  r'(?:cho|shop) nao ban|mua o dau|o dau ban|chia lai cho)\b')
-SELL = re.compile(r'\b(?:can (?:ban|ra|tru|nhuong|pass|bay|sang)|thanh ly|tly|tli|pass|xa (?:hang|dan|ho|kho)|nhuong lai|sang lai|'
+SELL = re.compile(r'\b(?:can (?:ban|ra|tru|nhuong|pass|bay|sang)|tha(?:nh|hn|n|h) l[iy]|tly|tli|tl (?=(?:bo|ho|be|dan|gian|ca|loc|den|may)\b)|pass|xa (?:hang|dan|ho|kho)|nhuong lai|sang lai|'
                   r'ban (?:nhanh|re|gap|lai|luon|si|le|ca|ho|dan)|co san|san hang|hang moi|moi ve|gia ban|don ho|bao ship)\b')
 # One-word signals collide once accents are dropped (tìm/tím/tim, bán/bạn).
 WANT = r'\btìm\b|(?<!cá )\bkiếm\b|\bcần\b(?! (?:bán|ra|trừ|nhượng|pass|bay|sang|tặng|thanh|xả|dọn|giao|gl|thơ|lưu|biết|hỏi|tư|để|phải|giúp|cù|giảm))'
@@ -64,7 +68,9 @@ def intent(line):
 
 
 def tokens(text):
-    return [WORDS.get(t, t) for t in re.findall(r'\d+|[^\W\d_]+', accented(text))]
+    # Without accents "tan" is only a typo for "tang" right after a number.
+    text = re.sub(r'(\d\s*)tan\b', r'\1tang', accented(text))
+    return [WORDS.get(t, t) for t in re.findall(r'\d+|[^\W\d_]+', text)]
 
 
 @lru_cache(maxsize=65536)
@@ -94,12 +100,19 @@ def phrases(text):
         if len(words) > 10 or not any(len(w) > 1 and not w.isdigit() for w in words):
             raise ValueError(f'Từ khóa “{item}” quá ngắn hoặc quá dài.')
         result.setdefault(tuple(words), item)
-        for name in SAME:
-            group = [name, *TAXONOMY['fish']['entities'][name]]
-            if fold(accented(item)).removeprefix('ca ') in {fold(g).removeprefix('ca ') for g in group}:
-                for alias in group:
-                    result.setdefault(tuple(tokens(alias)), alias)
+        groups = [[name, *TAXONOMY['fish']['entities'][name]] for name in SAME]
+        known = [g for g in groups if fold(accented(item)).removeprefix('ca ') in {fold(a).removeprefix('ca ') for a in g}]
+        # The keyword itself may be misspelled: "hồng my" is still hồng mi.
+        known = known or [g for g in groups if any(misspelling(words, tokens(a)) for a in g)]
+        for group in known if len(known) == 1 else []:
+            for alias in group:
+                result.setdefault(tuple(tokens(alias)), alias)
     return result
+
+
+def misspelling(words, name):
+    wrong = [(a, b) for a, b in zip(name, words) if not same(a, b)]
+    return len(words) == len(name) and len(wrong) == 1 and typo(*wrong[0], len(name) == 1)
 
 
 def find(words, stream):
@@ -139,9 +152,31 @@ def prepare(text):
     return lines, stream, owner, {fold(w) for w in stream}
 
 
+def misspelled(wanted, stream, vocabulary):
+    """The wanted phrases as this text spells them, with at most one word wrong."""
+    present = set(stream)
+    for words in wanted:
+        missing = [i for i, w in enumerate(words) if fold(w) not in vocabulary]
+        if len(missing) > 1:
+            # "hongmi" for "hồng mi"
+            joined = fold(''.join(words))
+            if len(joined) > 4 and joined in vocabulary:
+                yield (joined,)
+            continue
+        for i in missing or range(len(words)):
+            for word in present:
+                if word != words[i] and typo(words[i], word, len(words) == 1):
+                    yield (*words[:i], word, *words[i+1:])
+
+
 def match(text, kind, wanted, ready=None):
-    """Return the line that matched, or None."""
-    lines, stream, owner, vocabulary = ready or prepare(text)
+    """Return the line that matched, or None. Correct spelling is tried first."""
+    ready = ready or prepare(text)
+    return hit_line(kind, wanted, ready) or hit_line(kind, misspelled(wanted, ready[1], ready[3]), ready)
+
+
+def hit_line(kind, wanted, ready):
+    lines, stream, owner, vocabulary = ready
     meaning = None
     for words in wanted:
         if not all(fold(w) in vocabulary for w in words):
@@ -198,6 +233,15 @@ def feed(rows, kind='any', words='', limit=200):
     return dict(posts=[dict(item, purpose=purpose(item['text'])) for item in items[:limit]], total=len(items))
 
 
+def search(rows, words):
+    """Posts holding any of the comma-separated words, in the post or its comments, misspelled or not."""
+    try:
+        wanted = phrases(words)
+    except ValueError:
+        return []  # Too short to look for. The page still finds the literal text.
+    return [str(row['id']) for row in rows if any(match(text, 'any', wanted) for _, text in texts(row))]
+
+
 def newest(item):
     return bool(item['published_at']), moment(dict(item, created=0))
 
@@ -206,6 +250,8 @@ def newest(item):
 def connect(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path, timeout=15)) as db, db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='rules'").fetchone():
+            db.execute(f'PRAGMA user_version={MATCHING}')
         db.execute('CREATE TABLE IF NOT EXISTS rules (id INTEGER PRIMARY KEY, kind TEXT, words TEXT, enabled INTEGER)')
         db.execute('''CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, rule INTEGER, source TEXT, content TEXT,
                       payload TEXT, seen INTEGER, created REAL, UNIQUE(rule,source), UNIQUE(rule,content))''')
@@ -280,12 +326,12 @@ def active(db):
     return db.execute('SELECT id,kind,words FROM rules WHERE enabled=1').fetchall()
 
 
-def offer(path, rows):
+def offer(path, rows, seen=0):
     """Check new rows. Does nothing until the first rule exists."""
     if not rows or not path.is_file():
         return 0
     with connect(path) as db:
-        return record(db, active(db), rows)
+        return record(db, active(db), rows, seen)
 
 
 class Watcher:
@@ -304,7 +350,12 @@ class Watcher:
         fresh = {}
         for row in self.saved():
             fresh[row['id'], tuple(texts(row))] = row
-        offer(self.path, [row for key, row in fresh.items() if key not in self.checked])
+        with connect(self.path) as db:
+            old = db.execute('PRAGMA user_version').fetchone()[0] < MATCHING
+        offer(self.path, [row for key, row in fresh.items() if key not in self.checked], int(old))
+        if old:
+            with connect(self.path) as db:
+                db.execute(f'PRAGMA user_version={MATCHING}')
         self.checked = set(fresh)
         self.last = stamp
 
@@ -329,6 +380,8 @@ def listener(path, body, saved):
     action = body.get('action', 'list')
     if action == 'feed':
         return feed(saved(), body.get('kind', 'any'), str(body.get('words') or ''), min(max(int(body.get('limit', 200)), 1), 2000))
+    if action == 'search':
+        return dict(ids=search(saved(), str(body.get('words') or '')))
     added = None
     rows = []
     if action == 'save':

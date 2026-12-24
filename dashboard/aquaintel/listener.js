@@ -2,7 +2,9 @@
  const e=id=>document.getElementById(id)
  const kinds={any:'Mọi tin',buy:'Tìm mua',sell:'Rao bán'}
  let data={rules:[],alerts:[],unread:0},kind='any',editing=null,loaded=false,busy=false
- let feed={posts:[],total:0},view='all',ready=false,asked='',limit=200,heat='',latest=0,timer,mark,loadedAt=0
+ let feed={posts:[],total:0},view='all',ready=false,asked='',limit=200,heat='',latest=0,timer,mark,loadedAt=0,marking=false
+ // Alerts first shown during this visit keep their dot and place after the badge clears.
+ const news=new Set()
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  const button=(text,run)=>{const b=node('button',text);b.type='button';b.onclick=run;return b}
  function count(n){e('bellCount').hidden=!n;e('bellCount').textContent=n>99?'99+':n||''}
@@ -56,14 +58,16 @@
   const age=(Date.now()-Date.parse(row.published_at||''))/6e4
   return Number.isNaN(age)?'none':heats.find(h=>age<=h[1])[0]
  }
+ const isNew=a=>!a.seen||news.has(a.id)
  function show(value){
   view=value
   document.querySelectorAll('[data-bell-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.bellView===value)))
   rows()
  }
+ const readAll=()=>api({action:'read_all',upto:Math.max(0,...data.alerts.map(a=>a.id))})
  function rows(){
   const area=e('bellRows'),matches=view==='match',minutes=Number(e('bellTime').value),since=minutes?Date.now()-minutes*6e4:0
-  const source=matches?data.alerts.filter(a=>!e('bellFilter').value||String(a.rule)===e('bellFilter').value):feed.posts
+  const source=matches?data.alerts.filter(a=>!e('bellFilter').value||String(a.rule)===e('bellFilter').value).sort((a,b)=>isNew(b)-isNew(a)):feed.posts
   // A short window needs a real posting date. The time we first saw a post says nothing about its age.
   const inTime=source.filter(a=>!since||(a.published_at||minutes>1440?timeOf(a)>=since:false))
   const open=new Set([...area.querySelectorAll('details[open]')].map(d=>d.dataset.key))
@@ -90,9 +94,9 @@
   e('bellMore').hidden=matches||feed.posts.length>=feed.total
   e('bellMore').textContent='Hiện thêm · đang có '+feed.posts.length+' / '+feed.total+' bài'
   for(const row of shown){
-   const rule=matches&&data.rules.find(r=>r.id===row.rule),mark=rule?rule.kind:row.purpose,fresh=matches&&!row.seen
+   const rule=matches&&data.rules.find(r=>r.id===row.rule),mark=rule?rule.kind:row.purpose,fresh=matches&&isNew(row)
    const item=node('article',undefined,'bell-item '+heatOf(row)),head=node('div'),foot=node('div',undefined,'bell-foot')
-   if(fresh){const dot=node('span',undefined,'bell-dot');dot.setAttribute('role','img');dot.setAttribute('aria-label','Chưa xem');head.append(dot)}
+   if(fresh){const dot=node('span',undefined,'bell-dot');dot.setAttribute('role','img');dot.setAttribute('aria-label','Tin mới');head.append(dot)}
    head.append(node('span',row.published_at?ago(row.published_at):'Chưa rõ giờ đăng','bell-age'))
    if(mark)head.append(node('span',kinds[mark],'bell-tag '+mark))
    head.append(node('small',[rule&&rule.words,row.comment&&'Bình luận'].filter(Boolean).join(' · ')))
@@ -103,11 +107,15 @@
    }
    if(row.url.startsWith('https://')){
     const link=node('a','Mở bài gốc ↗');link.href=row.url;link.rel='noopener noreferrer'
-    link.onclick=()=>{if(fresh)api({action:'read',id:row.id})}
     foot.append(link)
    }
-   if(fresh)foot.append(button('Đã xem',()=>api({action:'read',id:row.id})))
    item.append(foot);area.append(item)
+  }
+  // Seeing the alerts is enough to clear the badge, unless a filter hides some of them.
+  const unseen=data.alerts.filter(a=>!a.seen)
+  if(matches&&unseen.length&&!marking&&!document.hidden&&location.hash==='#listener'&&unseen.every(a=>shown.includes(a))){
+   for(const a of unseen)news.add(a.id)
+   marking=true;readAll().finally(()=>{marking=false})
   }
  }
  async function load(){
@@ -137,9 +145,8 @@
   if(loaded&&location.hash==='#listener'&&state.unread!==data.unread&&!busy){busy=true;api({action:'list'}).finally(()=>{busy=false})}
  }
  window.openListener=async()=>{
-  load()
-  await api({action:'list'})
-  if(data.unread&&!e('bellWords').value.trim())show('match')
+  news.clear();load()
+  if(await api({action:'list'})&&data.unread){e('bellFilter').value=e('bellTime').value=heat='';show('match')}
  }
  setInterval(()=>{if(loaded&&location.hash==='#listener'&&!document.hidden)rows()},60000)
  document.querySelectorAll('[data-bell-kind]').forEach(b=>{b.onclick=()=>{choose(b.dataset.bellKind);typed()}})
@@ -148,7 +155,8 @@
  e('bellMore').onclick=()=>{limit+=200;load()}
  e('bellCancel').onclick=()=>edit()
  e('bellFilter').onchange=e('bellTime').onchange=rows
- e('bellReadAll').onclick=()=>api({action:'read_all',upto:Math.max(0,...data.alerts.map(a=>a.id))})
+ e('bellReadAll').onclick=readAll
+ document.addEventListener('visibilitychange',()=>{if(loaded&&location.hash==='#listener')rows()})
  e('bellForm').onsubmit=async event=>{
   event.preventDefault()
   e('bellSave').disabled=true;e('bellDone').textContent=''

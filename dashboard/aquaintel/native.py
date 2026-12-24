@@ -106,6 +106,11 @@ class EmbeddedJob:
             self.known = (self.rec['token'], ids)
         return self.known[1]
 
+    def erased(self):
+        """Posts deleted by hand. They count as known and are never saved again."""
+        path = self.base.parent/'aggregate_excluded.json'
+        return set(json.loads(path.read_text())) if path.exists() else set()
+
     def deep(self):
         plan = self.rec['schedule']
         return plan.get('round', 0) % DEEP_EVERY == 0 or not self.reading().get('complete')
@@ -241,7 +246,7 @@ class EmbeddedJob:
             task = dict(self.rec['options'], token=self.rec['token'], excluded=self.rec['excluded']+self.rec.get('rejected',[]))
             if self.hunting:
                 return dict(task, url=task['url']+'?sorting_setting=CHRONOLOGICAL', seen=self.rec['visited'])
-            return dict(task, seen=[p['id'] for p in self.rows()])
+            return dict(task, excluded=task['excluded']+sorted(self.erased()), seen=[p['id'] for p in self.rows()])
 
     def batch(self, body):
         with self.lock:
@@ -249,7 +254,8 @@ class EmbeddedJob:
                 raise ValueError('Lượt đã dừng.')
             opts = self.rec['options']
             hunting = self.hunting
-            known = self.known_ids() if hunting else ()
+            erased = self.erased()
+            known = self.known_ids() | erased if hunting else ()
             rows = body.get('rows', [])
             if rows:
                 rejected = self.rec.setdefault('rejected',[])
@@ -264,6 +270,10 @@ class EmbeddedJob:
                         if not isinstance(pid,str) or not pid.isascii() or not pid.isdecimal():
                             raise ValueError('ID không hợp lệ.')
                         if pid in (self.rec['visited'] if hunting else store.ids) or pid in rejected:
+                            continue
+                        if pid in erased:
+                            if hunting:
+                                self.visit(row, known)
                             continue
                         if self.on_rows:
                             self.on_rows([dict(id=pid, text=row.get('text'), url=opts['url']+'posts/'+pid+'/',

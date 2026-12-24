@@ -80,7 +80,7 @@ def extras(root):
                   bytes=size(radar) if radar.is_file() else 0, tab='radar', removable=True)]
     for tab, name, file, table in KEPT:
         path = root/(file+'.sqlite')
-        where = ' WHERE removed=0' if table == 'entries' else ''
+        where = " WHERE removed=0 AND kind IN ('in','out','fee')" if table == 'entries' else ''
         items.append(dict(id=tab, name=name, count=count(path, f'SELECT count(*) FROM {table}{where}'),
                           bytes=size(path) if path.is_file() else 0, tab=tab, removable=False))
     return items
@@ -201,6 +201,37 @@ def remove(root, job, body):
             with closing(sqlite3.connect(root/'radar.sqlite', timeout=15)) as db, db:
                 db.execute('DELETE FROM radar')
         return summary
+
+
+def erase_posts(root, job, ids):
+    """Delete chosen posts from every archive on this Mac, also while a scan is running."""
+    from .ui import archives, bury
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise ValueError('Chọn bài cần xóa.')
+    ids = set(ids)
+    with job.lock:
+        if scanning(root, job) and not hasattr(job, 'rec'):
+            raise ValueError('App trên Mac đang quét. Xóa trong app hoặc dừng thu thập trước.')
+        found = {}
+        for key, folder in archives(root).items():
+            found[key] = folder, {str(r['id']) for r in json.loads((folder/'posts.json').read_text())}
+        if not ids <= mirrored(root).union(*(saved for _, saved in found.values())):
+            raise ValueError('Dữ liệu đã thay đổi. Hãy tải lại.')
+        bury(ids)  # First, so an interrupted deletion never shows a post again.
+        current = job.output.relative_to(root).as_posix() if job.output else None
+        shell = paired(root)
+        for key, (folder, saved) in found.items():
+            if ids & saved:
+                erase(folder, ids & saved, saved <= ids, root, shell or key == current)
+        for name, query, values in (
+                ('classification', 'DELETE FROM labels WHERE post_id=?', [(i,) for i in ids]),
+                ('listener', "UPDATE alerts SET payload=NULL,seen=1 WHERE source=? OR substr(source,1,length(?)+1)=?||'/'", [(i, i, i) for i in ids])):
+            path = root/(name+'.sqlite')
+            if path.is_file():
+                with closing(sqlite3.connect(path, timeout=15)) as db:
+                    with db:
+                        db.executemany(query, values)
+                    db.execute('VACUUM')
 
 
 def storage(root, job, body, rows):

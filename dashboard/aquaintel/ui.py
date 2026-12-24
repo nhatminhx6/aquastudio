@@ -15,13 +15,14 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .__main__ import ROOT, group, Store, FIELDS, cell
+from .__main__ import ROOT, group, FIELDS, cell
 from .demand import known_names, report
 from .ledger import ledger
+from .stock import stock
 from .radar import radar
 from .fanpage import Fanpage
 from .listener import Watcher, listener, offer, unread
-from .storage import storage
+from .storage import erase_posts, storage
 from .video import MAX_BODY, video
 from .native import EmbeddedJob
 from . import sync as dbsync
@@ -302,9 +303,8 @@ def selected_rows(job,key):
     return archive_rows(folder)
 
 
-def exclude_aggregate(ids):
-    if not set(ids) <= {row['id'] for row in aggregate_rows()}:
-        raise ValueError('Dữ liệu đã thay đổi. Hãy tải lại.')
+def bury(ids):
+    """Remember deleted posts by ID only, so that no later scan or synced Mac brings them back."""
     path = BASE.parent / 'aggregate_excluded.json'
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(sorted(aggregate_excluded() | set(ids))))
@@ -408,33 +408,6 @@ class Job:
         return state
 
 
-def exclude_posts(job, key, ids):
-    if not isinstance(ids, list) or not ids or not all(isinstance(i,str) for i in ids):
-        raise ValueError('Chọn bài cần xóa.')
-    with job.lock:
-        if key == '*':
-            exclude_aggregate(ids)
-            return
-        folder = archives().get(key)
-        if not folder or not (folder / 'checkpoint.sqlite').is_file():
-            raise ValueError('Không tìm thấy bản lưu.')
-        if folder == job.output and (job.proc or getattr(job,'rec',{}).get('active')):
-            raise ValueError('Dừng thu thập trước khi xóa bài.')
-        store = Store(folder)
-        try:
-            visible = {str(r['id']) for r in json.loads((folder/'posts.json').read_text())}
-            if visible != store.ids - store.excluded or not set(ids) <= visible:
-                raise ValueError('Bản lưu đã thay đổi. Hãy tải lại.')
-            with store.db:
-                store.db.executemany('INSERT INTO excluded VALUES (?)', [(i,) for i in set(ids)])
-                store.export()
-            if folder == job.output and hasattr(job,'rec'):
-                job.rec.pop('excluded', None)
-                job.finish('Đã xóa bài khỏi bản lưu')
-        finally:
-            store.db.close()
-
-
 def fish_names(job):
     """Suggest names from the cashbook first, then collected fish posts."""
     names = {}
@@ -475,7 +448,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply((Path(__file__).with_name('icons') / self.path[1:]).read_bytes(),
                               ICON_ASSETS[self.path])
         job = self.server.job
-        if self.path in ('/sync.js','/accounts.js','/ledger.js','/ledger.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/storage.js','/storage.css'):
+        if self.path in ('/sync.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/storage.js','/storage.css'):
             mime = 'text/javascript' if self.path.endswith('.js') else 'text/css'
             return self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), mime+'; charset=utf-8')
         if self.path == '/archives':
@@ -554,6 +527,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict):
                     raise ValueError('Giao dịch không hợp lệ.')
                 return self.reply(ledger(BASE.parent/'cashbook.sqlite',body))
+            if self.path == '/stock':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(stock(BASE.parent/'cashbook.sqlite',body))
             if self.path == '/demand':
                 rows=classify_rows(selected_rows(job,body['key']))
                 rows=[dict(r,offers=[o for o in r.get('offers',[]) if o.get('category')=='fish'])
@@ -573,7 +550,7 @@ class Handler(BaseHTTPRequestHandler):
                 else: raise ValueError('Hành động không hợp lệ.')
                 return self.reply(label)
             if self.path == '/exclude':
-                exclude_posts(job, body['key'], body['ids'])
+                erase_posts(BASE.parent, job, body['ids'])
                 return self.reply({'ok': True})
             if not self.server.secret:
                 raise ValueError('Chưa kết nối bộ thu thập của AquaIntel.')

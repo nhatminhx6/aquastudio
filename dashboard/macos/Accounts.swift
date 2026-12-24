@@ -62,6 +62,8 @@ final class Accounts: NSObject, WKScriptMessageHandlerWithReply {
         Task {
             switch action {
             case "list": break
+            case "cache": replyHandler(await Self.cacheSize(),nil);return
+            case "clearCache": await clearCache();replyHandler(await Self.cacheSize(),nil);return
             case "add": if let name=ask("Thêm tài khoản Facebook","Đặt tên để dễ nhận ra. Sau đó đăng nhập trong khung Facebook.","Tài khoản \(list.count+1)") {await add(name)}
             case "use": await use(id)
             case "rename":
@@ -108,6 +110,30 @@ final class Accounts: NSObject, WKScriptMessageHandlerWithReply {
         await store(id).removeData(ofTypes:WKWebsiteDataStore.allWebsiteDataTypes(),modifiedSince:.distantPast)
         open[id]=nil
         try? await WKWebsiteDataStore.remove(forIdentifier:key)
+    }
+    /// Images, videos and scripts Facebook lets a browser keep. Sign-ins are stored elsewhere and stay.
+    func clearCache() async {
+        for item in list {
+            await store(item.id).removeData(ofTypes:[WKWebsiteDataTypeDiskCache,WKWebsiteDataTypeMemoryCache],modifiedSince:.distantPast)
+        }
+    }
+    /// Bytes on disk. WebKit has no call for this, so it counts the cache folder of every store.
+    static func cacheSize() async->Int {
+        await Task.detached {
+            let files=FileManager.default,app=Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+            let library=files.urls(for:.libraryDirectory,in:.userDomainMask)[0]
+            let stores=library.appending(path:"WebKit/\(app)/WebsiteDataStore")
+            let folders=[library.appending(path:"Caches/\(app)/WebKit/NetworkCache")]
+                + ((try? files.contentsOfDirectory(at:stores,includingPropertiesForKeys:nil)) ?? []).map {$0.appending(path:"NetworkCache")}
+            var total=0
+            for folder in folders {
+                let found=files.enumerator(at:folder,includingPropertiesForKeys:[.totalFileAllocatedSizeKey])
+                while let file=found?.nextObject() as? URL {
+                    total+=(try? file.resourceValues(forKeys:[.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0
+                }
+            }
+            return total
+        }.value
     }
     private func save() {
         defaults.set(try? JSONEncoder().encode(list),forKey:"facebookAccounts")

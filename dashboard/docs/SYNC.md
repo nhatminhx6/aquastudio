@@ -38,7 +38,7 @@ Lịch đồng bộ chạy khi app máy con mở và máy thức. App kiểm tra
 | Dữ liệu | Cách xử lý |
 | --- | --- |
 | Bài và bình luận | Máy thu thập quản lý bản gốc. Máy khác xem bản sao chỉ đọc. Dữ liệu tích lũy gộp theo ID bài. Khi một lượt thay đổi, gửi lại cả lượt đó. |
-| Bài ẩn | Ẩn ở Dữ liệu tích lũy áp dụng trên tất cả máy sau đồng bộ. Xóa khỏi một lượt chỉ tác động đến lượt gốc và các bản sao của lượt đó. |
+| Bài đã xóa | Xóa ở tab Dữ liệu xóa hẳn trên máy đang dùng và các bản sao của nó. Lượt do máy khác quét thì bài chỉ bị ẩn, dữ liệu vẫn nằm trên máy đó. |
 | Phân loại | Chia sẻ nhãn thủ công và AI theo ID bài và nội dung. Mỗi máy tự tính lại nhãn quy tắc. |
 | Radar | Chia sẻ thông tin, ghi chú, trạng thái và thao tác xóa. Giữ cơ chế hết hạn hiện có. |
 | Sổ thu chi | Dùng mã riêng cho từng giao dịch. Cập nhật làm tăng phiên bản cục bộ để chặn lưu từ màn hình đã cũ. Giao dịch xóa giữ dấu xóa. |
