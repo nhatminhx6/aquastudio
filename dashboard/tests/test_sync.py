@@ -6,10 +6,14 @@ import json
 import shutil
 import subprocess
 
-from aquaintel import sync, ui
+from aquaintel import fanpage, leads, sync, ui
 from aquaintel.classification import ClassificationStore
 from aquaintel.ledger import ledger
+from aquaintel.listener import Watcher, listener
 from aquaintel.radar import radar
+from aquaintel.seek import seek
+from aquaintel.video import video
+from test_video import DATA
 
 
 class SyncTest(TestCase):
@@ -123,18 +127,119 @@ class SyncTest(TestCase):
         sync.favorites.change(self.hub,'1',True)
         sync.favorites.change(self.a,'2',True)
         def old_client(req):
-            return self.send({k:v for k,v in req.items() if k!='loves'})
+            return self.send({k:v for k,v in req.items() if k!='more'})
         def old_hub(req):
             self.assertFalse([k for k in req.get('changes',{}) if k.startswith('love/')])
             reply = old_client(req)
             self.assertFalse([k for k in reply.get('delta',{}) if k.startswith('love/')])
-            reply.pop('loves')
+            reply.pop('more')
             return reply
         sync.replicate(self.a,old_hub)
         self.assertEqual(sync.favorites.read(self.a),['2'])
         self.run_sync(self.a)
         for root in (self.hub,self.a):
             self.assertEqual(set(sync.favorites.read(root)),{'1','2'})
+
+    def scan(self,root,rows):
+        folder = root/'ui'/'x'/'test'/'posts'
+        folder.mkdir(parents=True,exist_ok=True)
+        (folder/'posts.json').write_text(json.dumps(rows))
+        (folder/'posts.csv').touch()
+
+    def ring(self,root):
+        with patch.object(ui,'BASE',root/'ui'):
+            Watcher(root/'listener.sqlite',ui.heard_stamp,ui.heard_rows).check()
+            return listener(root/'listener.sqlite',{},ui.heard_rows)
+
+    def test_alerts_keep_one_read_state(self):
+        rows = [dict(id=str(i),url='https://example.org',text=f'Cần mua cá Congo size {i} khu vực quận {i} giao tận nơi') for i in (1,2)]
+        path = self.a/'listener.sqlite'
+        listener(path,dict(action='save',kind='any',words='congo'),lambda:[])
+        self.scan(self.a,rows)
+        first = self.ring(self.a)
+        self.assertEqual(first['unread'],2)
+        read = first['alerts'][0]
+        listener(path,dict(action='read',id=read['id']),lambda:[])
+        self.run_sync(self.a)
+        self.run_sync(self.b)
+        for root in (self.hub,self.b):
+            there = self.ring(root)
+            self.assertEqual((there['unread'],len(there['alerts'])),(1,2))
+            self.assertEqual([x['text'] for x in there['alerts'] if x['seen']],[read['text']])
+        listener(self.b/'listener.sqlite',dict(action='read_all',upto=99),lambda:[])
+        self.run_sync(self.b)
+        self.run_sync(self.a)
+        for root in (self.hub,self.a):
+            self.assertEqual(self.ring(root)['unread'],0)
+        # A post read on one Mac before the other found it stays quiet there.
+        self.scan(self.a,rows+[dict(rows[0],id='3',text='Cần mua cá Congo trưởng thành ở Thủ Đức, ai có nhắn em nhé')])
+        self.assertEqual(self.ring(self.a)['unread'],1)
+        listener(path,dict(action='read_all',upto=99),lambda:[])
+        self.run_sync(self.a)
+        self.assertEqual(self.ring(self.hub)['unread'],0)
+        rule = listener(path,{},lambda:[])['rules'][0]['id']
+        listener(path,dict(action='delete',id=rule),lambda:[])
+        self.run_sync(self.a)
+        self.run_sync(self.b)
+        self.assertEqual((self.ring(self.b)['rules'],self.ring(self.b)['alerts']),([],[]))
+        self.run_sync(self.a)
+        self.assertEqual((sync.status(self.a)['sent'],sync.status(self.a)['received']),(0,0))
+
+    def test_wants_deals_names_videos_and_products(self):
+        def wants(root,**body):
+            return seek(root/'seek.sqlite',body,lambda:[])
+        def videos(root,**body):
+            return video(root/'video.sqlite',body or dict(action='list'))
+        def shop(root,**body):
+            return fanpage.Fanpage(root/'fanpage.sqlite').handle(body or dict(action='list'))
+        item = dict(action='product',name='Congo',price=80000,stock=True)
+        start = wants(self.a)['wants'][0]
+        wants(self.a,action='save',words='cá dĩa',days=5,zone='')
+        wants(self.a,action='delete',id=start['id'])
+        wants(self.a,action='mark',post='9',state='asked')
+        with leads.connect(self.a/'leads.sqlite') as db:
+            db.execute("INSERT INTO deals VALUES ('d','sent',1)")
+        with leads.connect(self.b/'leads.sqlite') as db:
+            db.execute("INSERT INTO deals VALUES ('d','new',1)")
+        sync.shared.native.save_names(self.a,{'hoi':'Hội cá'})
+        made = videos(self.a,action='save',name='Clip',data=DATA)['id']
+        shop(self.a,**item)
+        shop(self.a,action='shop',ship='30k',address='Q12')
+        for root in (self.a,self.b,self.a):
+            self.run_sync(root)
+        for root in (self.hub,self.b):
+            self.assertEqual([w['words'] for w in wants(root)['wants']],['cá dĩa'])
+            with leads.connect(root/'leads.sqlite') as db:
+                self.assertEqual(db.execute('SELECT id,state FROM deals').fetchall(),[('d','sent')])
+            self.assertEqual(sync.shared.native.group_names(root),{'hoi':'Hội cá'})
+            self.assertEqual([p['name'] for p in videos(root)['projects']],['Clip'])
+            view = shop(root)
+            self.assertEqual((view['products'][0]['price'],view['ship'],view['address'],view['connected']),(80000,'30k','Q12',False))
+        videos(self.a,action='remove',id=made)
+        shop(self.a,**dict(item,id=1,price=90000))
+        there = shop(self.b)['products'][0]['id']
+        shop(self.b,action='remove_product',id=there)
+        self.run_sync(self.a)
+        self.run_sync(self.b)
+        self.assertEqual(videos(self.b)['projects'],[])
+        conflict, = sync.status(self.b)['conflicts']
+        self.assertIsNone(conflict['local'])
+        sync.resolve(self.b,conflict['key'],'remote',conflict['token'])
+        self.assertEqual(shop(self.b)['products'][0]['price'],90000)
+        shop(self.a,action='remove_product',id=1)
+        self.run_sync(self.a)
+        self.run_sync(self.b)
+        self.assertEqual(shop(self.b)['products'],[])
+        self.assertFalse(sync.status(self.b)['conflicts'])
+
+    def test_page_token_and_messages_stay_on_their_mac(self):
+        page = fanpage.Fanpage(self.a/'fanpage.sqlite')
+        with page.db() as db:
+            page.put(db,token='secret-token',page='7',mode='auto')
+            db.execute("INSERT INTO items(page,id,person,text,state) VALUES ('7','m','p','private-text','ready')")
+        self.run_sync(self.a)
+        self.assertNotIn(b'secret-token',(self.hub/'fanpage.sqlite').read_bytes())
+        self.assertNotIn(b'private-text',(self.hub/'fanpage.sqlite').read_bytes())
 
     def test_remote_command_and_offline_retry(self):
         self.cash(self.a,**self.item)

@@ -50,9 +50,13 @@ def name_group(root, slug, title):
     names = group_names(root)
     if not found or names.get(slug) == found[1][:200]:
         return
+    save_names(root, {slug: found[1][:200]})
+
+
+def save_names(root, names):
     path = root/'group_names.json'
     tmp = path.with_suffix('.tmp')
-    tmp.write_text(json.dumps(dict(names, **{slug: found[1][:200]}), ensure_ascii=False))
+    tmp.write_text(json.dumps(dict(group_names(root), **names), ensure_ascii=False))
     tmp.replace(path)
 
 

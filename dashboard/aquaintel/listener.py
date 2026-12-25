@@ -265,7 +265,34 @@ def connect(path):
         db.execute('CREATE TABLE IF NOT EXISTS rules (id INTEGER PRIMARY KEY, kind TEXT, words TEXT, enabled INTEGER)')
         db.execute('''CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, rule INTEGER, source TEXT, content TEXT,
                       payload TEXT, seen INTEGER, created REAL, UNIQUE(rule,source), UNIQUE(rule,content))''')
+        tables(db)
         yield db
+
+
+def tables(db, schema=''):
+    # Each Mac finds alerts by itself. Only what was read (1) or erased (2) is shared, by wording.
+    db.execute(f'CREATE TABLE IF NOT EXISTS {schema}heard (kind TEXT, words TEXT, content TEXT, state INTEGER, PRIMARY KEY(kind,words,content))')
+    # Rules from another Mac, waiting for their old posts to be listed.
+    db.execute(f'CREATE TABLE IF NOT EXISTS {schema}fresh (rule INTEGER PRIMARY KEY)')
+
+
+def settle(db, schema=''):
+    """Give an alert the furthest state it reached on any Mac."""
+    db.execute(f'''INSERT INTO {schema}heard SELECT r.kind,r.words,a.content,CASE WHEN a.payload IS NULL THEN 2 ELSE a.seen END
+                   FROM {schema}alerts a JOIN {schema}rules r ON r.id=a.rule WHERE a.rule NOT IN (SELECT rule FROM {schema}fresh)
+                   ON CONFLICT(kind,words,content) DO UPDATE SET state=excluded.state WHERE excluded.state>state''')
+    for state, change in ((1, 'seen=1'), (2, 'seen=1,payload=NULL')):
+        db.execute(f'''UPDATE {schema}alerts SET {change} WHERE (seen=0 OR {state}=2 AND payload IS NOT NULL) AND EXISTS
+                       (SELECT 1 FROM {schema}rules r JOIN {schema}heard h ON h.kind=r.kind AND h.words=r.words
+                        WHERE r.id=alerts.rule AND h.content=alerts.content AND h.state>={state})''')
+
+
+def backfill(db, rows):
+    """List old posts for rules that came from another Mac. Those still unread there stay unread here."""
+    for rule in db.execute('SELECT id,kind,words FROM rules WHERE enabled=1 AND id IN (SELECT rule FROM fresh)').fetchall():
+        record(db, [rule], rows, 1)
+        db.execute('UPDATE alerts SET seen=0 WHERE rule=? AND content IN (SELECT content FROM heard WHERE kind=? AND words=? AND state=0)', rule)
+        db.execute('DELETE FROM fresh WHERE rule=?', rule[:1])
 
 
 def texts(row):
@@ -371,18 +398,23 @@ class Watcher:
         if not self.path.is_file():
             return
         stamp = self.stamp()
-        if stamp == self.last:
+        with connect(self.path) as db:
+            waiting = db.execute('SELECT 1 FROM fresh JOIN rules ON id=rule WHERE enabled=1').fetchone()
+        if stamp == self.last and not waiting:
             return
         fresh = {}
         for row in self.saved():
             fresh[row['id'], tuple(texts(row))] = row
         with connect(self.path) as db:
             old = db.execute('PRAGMA user_version').fetchone()[0] < MATCHING
+            backfill(db, fresh.values())
         offer(self.path, [row for key, row in fresh.items() if key not in self.checked], int(old))
         if old:
             recheck(self.path)
             with connect(self.path) as db:
                 db.execute(f'PRAGMA user_version={MATCHING}')
+        with connect(self.path) as db:
+            settle(db)
         self.checked = set(fresh)
         self.last = stamp
 

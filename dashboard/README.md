@@ -109,7 +109,7 @@ Tab **Cần mua** tìm bài đang bán món anh cần trong 1 đến 30 ngày qu
 
 - **Tìm** chỉ xem bài đã lưu trong máy. **Quét Facebook x ngày** đọc lùi từng nhóm tới đủ số ngày, tối đa 600 bài mỗi nhóm, không lấy bình luận. Lịch quét đang chạy tạm nghỉ rồi tự chạy lại. Bấm Dừng quét thì lịch cũ cũng chạy lại.
 - Dàn hồ có luật riêng: hiểu `2 tần`, `3 tằng`, `kệ 2 lần`, bỏ khay, baki và bài của người đi mua. **Đúng món** là bài ghi đúng số tầng, **Cần hỏi số tầng** là dàn hồ không ghi, **Nhận đóng theo yêu cầu** là xưởng. Món khác khớp theo từ khóa như Thông báo.
-- Chọn khu vực vẫn giữ bài không ghi khu vực. Trạng thái lưu ở `data/seek.sqlite`, không đồng bộ.
+- Chọn khu vực vẫn giữ bài không ghi khu vực. Trạng thái lưu ở `data/seek.sqlite`, có đồng bộ giữa các máy.
 
 ## Thông báo · nghe tin mua bán
 
@@ -128,7 +128,7 @@ Tab **Thông báo** (hình chuông) báo khi có tin khớp món anh đang theo 
 - Mở tab Thông báo khi có tin mới thì các tin đó nằm đầu mỗi cụm và số đỏ tự mất. Tin mới vẫn giữ chấm đỏ cho tới lần mở tab sau.
 - Khi thêm hoặc sửa một mục, tin cũ khớp được liệt kê nhưng không tính vào số trên chuông. Bài đăng lại y nguyên chỉ báo một lần cho mỗi mục.
 - Ý mua / bán được đoán bằng luật từ ngữ, có thể sai với câu mơ hồ. Facebook không cho biết ngày đăng nên bài cũ lần đầu quét tới vẫn báo là mới.
-- Dữ liệu nằm riêng trong `data/listener.sqlite`, không đồng bộ giữa các máy.
+- Dữ liệu nằm trong `data/listener.sqlite`. Mục đang nghe và trạng thái đã đọc được đồng bộ, mỗi máy tự tìm tin báo từ bài chung.
 
 ## Trả lời khách trên Fanpage
 
@@ -203,4 +203,4 @@ Mở **Dựng video** trong AquaIntel.app. Bản web 8766 không dựng được
 - **Âm thanh:** nhạc nền tự lặp và nhỏ dần ở cuối.
 - **Xuất MP4:** H.264, cạnh ngắn 1080, 30 hình/giây. Video HDR được chuyển về SDR. Hủy giữa chừng không để lại file; không ghi đè được lên file gốc.
 
-Dự án tự lưu trong `data/video.sqlite`, chỉ gồm đường dẫn và thông số, không đồng bộ giữa các máy. Nếu di chuyển video gốc, bấm Chọn lại file. Kiểm tra bộ dựng bằng `tests/video_engine.sh` (cần Swift).
+Dự án tự lưu trong `data/video.sqlite`, chỉ gồm đường dẫn và thông số. Dự án được đồng bộ, file video và nhạc thì không. Nếu di chuyển video gốc, bấm Chọn lại file. Kiểm tra bộ dựng bằng `tests/video_engine.sh` (cần Swift).

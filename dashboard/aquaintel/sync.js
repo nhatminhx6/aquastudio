@@ -18,6 +18,11 @@
   }
   if(key.startsWith('radar/'))return [value[0].text,value[0].url,value[2],value[1],value[3]].filter(Boolean).join('\n')
   if(key.startsWith('label/'))return [value[1],value[2].categories.join(', '),value[2].intents.join(', '),...value[2].entities.map(e=>e.name+' · '+e.category)].join('\n')
+  if(key.startsWith('product/')){
+   const [name,aliases,size,price,unit,stock,note]=value
+   return [name,aliases,size,price?price.toLocaleString('vi-VN')+' đ/'+unit:'Chưa có giá',stock?'Còn hàng':'Hết hàng',note].filter(Boolean).join(' · ')
+  }
+  if(key.startsWith('shop/'))return value
   return JSON.stringify(value)
  }
  function review(items){
@@ -27,7 +32,7 @@
   for(const item of items){
    const row=document.createElement('article')
    const title=document.createElement('b')
-   title.textContent=item.key.startsWith('cash/')?'Sổ thu chi':item.key.startsWith('label/')?'Phân loại bài '+JSON.parse(item.key.slice(6))[0]:'Khách tiềm năng'
+   title.textContent=item.key.startsWith('cash/')?'Sổ thu chi':item.key.startsWith('label/')?'Phân loại bài '+JSON.parse(item.key.slice(6))[0]:item.key.startsWith('product/')?'Hàng của Fanpage':item.key.startsWith('shop/')?'Thông tin shop trên Fanpage':'Khách tiềm năng'
    row.append(title)
    for(const choice of ['local','remote']){
     const cell=document.createElement('div'),text=document.createElement('p'),button=document.createElement('button')

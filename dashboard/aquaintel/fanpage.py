@@ -2,7 +2,8 @@
 
 Drafts replies from the seller's own catalog. Sends only after a click, or by
 itself when auto mode is on and the rules are sure. The token stays in
-data/fanpage.sqlite, is never returned to the UI and is not part of sync.
+data/fanpage.sqlite, is never returned to the UI and is not part of sync. Only products and
+shop details are shared, so that two Macs never answer the same customer.
 """
 from contextlib import closing
 from datetime import datetime, timedelta, timezone

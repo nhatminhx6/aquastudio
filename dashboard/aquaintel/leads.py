@@ -279,8 +279,10 @@ STATES = ('new', 'seen', 'sent', 'skip')
 
 def remember(path, found):
     """Light the bell once per buyer. Deals already there on the first run are listed quietly."""
-    first = not path.is_file()
     with connect(path) as db:
+        # Sync can create this file before the first run here.
+        first = not db.execute('PRAGMA user_version').fetchone()[0] and not db.execute('SELECT 1 FROM deals').fetchone()
+        db.execute('PRAGMA user_version=1')
         db.executemany('INSERT OR IGNORE INTO deals VALUES (?,?,?)',
                        [(d['id'], 'seen' if first else 'new', time.time()) for d in found if d['sure']])
 

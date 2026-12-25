@@ -82,13 +82,14 @@ def money(text, plain):
 
 
 @contextmanager
-def connect(path):
+def connect(path, starter=True):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path, timeout=15)) as db, db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='wants'").fetchone():
             db.execute('CREATE TABLE wants (id INTEGER PRIMARY KEY, words TEXT, days INTEGER, zone TEXT)')
             db.execute('CREATE TABLE marks (post TEXT PRIMARY KEY, state TEXT)')
-            db.execute('INSERT INTO wants(words,days,zone) VALUES (?,?,?)', (*FIRST, ''))
+            if starter:
+                db.execute('INSERT INTO wants(words,days,zone) VALUES (?,?,?)', (*FIRST, ''))
         yield db
 
 

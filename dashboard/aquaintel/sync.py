@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 
-from . import favorites
+from . import favorites, shared
 from .classification import ClassificationStore
 from .ledger import ledger
 from .radar import radar
@@ -86,22 +86,27 @@ def transaction(root):
             ledger(root/'cashbook.sqlite', {'action':'list'})
             radar(root/'radar.sqlite', {'action':'list'})
             ClassificationStore(root/'classification.sqlite').connect().close()
-        for name,alias in stores:
+        for name,_ in shared.STORES:
+            if not cfg.get('more') and not (root/(name+'.sqlite')).is_file():
+                shared.create(root, name)
+        for name,alias in (*stores,*shared.STORES):
             path = root/(name+'.sqlite')
             if not path.is_file():
                 raise ValueError(f'Thiếu {name}.sqlite. Dừng đồng bộ để bảo vệ dữ liệu.')
             db.execute(f'ATTACH DATABASE ? AS {alias}', (str(path),))
         db.execute('BEGIN IMMEDIATE')
         cfg = settings(db)
-        for name,alias in stores:
+        for name,alias in (*stores,*shared.STORES):
+            known = cfg.get('more' if (name,alias) in shared.STORES else 'initialized')
             db.execute(f'CREATE TABLE IF NOT EXISTS {alias}.sync_owner (device TEXT PRIMARY KEY)')
             owner = db.execute(f'SELECT device FROM {alias}.sync_owner').fetchone()
             if owner != (cfg['device'],):
-                if owner or cfg.get('initialized'):
+                if owner or known:
                     raise ValueError(f'{name}.sqlite đã bị thay thế hoặc thuộc máy khác. Dừng đồng bộ.')
                 db.execute(f'INSERT INTO {alias}.sync_owner VALUES (?)',(cfg['device'],))
-        if not cfg.get('initialized'):
-            put(db,initialized=True)
+        if not cfg.get('initialized') or not cfg.get('more'):
+            put(db,initialized=True,more=True)
+        shared.prepare(db)
         db.execute('CREATE TABLE IF NOT EXISTS cash.sync_ids (id INTEGER PRIMARY KEY, uid TEXT UNIQUE)')
         db.execute('''INSERT INTO cash.sync_ids SELECT id,lower(hex(randomblob(16))) FROM cash.entries
                       WHERE id NOT IN (SELECT id FROM cash.sync_ids)''')
@@ -133,12 +138,12 @@ def snapshot(db, root):
         data['label/'+encode([pid,h])] = [v,m,json.loads(p)]
     for rid,p,status,note,expiry in db.execute('SELECT * FROM leads.radar'):
         data['radar/'+rid] = [json.loads(p),status,note,expiry]
-    data.update({'love/'+pid:True for pid in favorites.read(root)})
+    data.update(shared.collect(db, root))
     return data
 
 
-def without_loves(values):
-    return {k:v for k,v in values.items() if not k.startswith('love/')}
+def without_more(values):
+    return {k:v for k,v in values.items() if not k.startswith(shared.KINDS)}
 
 
 def check_loves(root, base):
@@ -156,8 +161,6 @@ def apply(db, key, value, root):
         db.execute('INSERT OR REPLACE INTO mirrors VALUES (?,?,?)', (key,stamp,encode(rows)))
     elif kind == 'hide' and value is True:
         db.execute('INSERT OR IGNORE INTO hidden VALUES (?)', (ident,))
-    elif kind == 'love' and value in (True, None):
-        favorites.change(root, ident, bool(value))
     elif kind == 'cash' and value is not None:
         row = db.execute('SELECT id FROM cash.sync_ids WHERE uid=?', (ident,)).fetchone()
         if row:
@@ -184,7 +187,7 @@ def apply(db, key, value, root):
             db.execute('INSERT OR REPLACE INTO leads.radar VALUES (?,?,?,?,?)',
                        (ident,encode(payload),status,note,expiry))
     else:
-        raise ValueError('Loại dữ liệu không hỗ trợ.')
+        shared.apply(db, root, key, value)
 
 
 def exchange(root, request):
@@ -194,7 +197,7 @@ def exchange(root, request):
         cfg = settings(db)
     if cfg.get('role') != 'hub':
         raise ValueError('Chưa bật chế độ trung tâm trên Mac mini.')
-    result = dict(version=VERSION, hub=cfg['device'], loves=True)
+    result = dict(version=VERSION, hub=cfg['device'], more=True)
     if request.get('probe'):
         return result
     peer = request['device']
@@ -205,9 +208,8 @@ def exchange(root, request):
         if settings(db).get('role') != 'hub':
             raise ValueError('Đã tắt trung tâm.')
         data = snapshot(db, root)
-        # An app from before favorites were shared stops on unknown records.
-        if not request.get('loves'):
-            data, base, changes = map(without_loves, (data, base, changes))
+        if not request.get('more'):
+            data, base, changes = map(without_more, (data, base, changes))
         check_loves(root, base)
         accepted = set()
         for key,value in changes.items():
@@ -221,6 +223,7 @@ def exchange(root, request):
                 apply(db,key,value,root)
                 data[key] = value
                 accepted.add(key)
+        shared.listener.settle(db, 'ears.')
         # A missing archive file is not an explicit deletion. Only a new
         # snapshot from its original owner can change a mirrored archive.
         for key in base.keys() - data.keys():
@@ -244,16 +247,16 @@ def replicate(root, send):
         changes = {k:local.get(k) for k in local.keys() | base.keys()
                    if digest(local.get(k)) != base.get(k)
                    and (not k.startswith('mirror/') or k.startswith('mirror/'+cfg['device']+'/'))
-                   and (k in local or k.startswith(('label/','radar/','love/')))}
+                   and (k in local or k.startswith(('label/','radar/',*shared.DELETABLE)))}
     # Never hold database locks during network I/O.
     hello = send(dict(version=VERSION,probe=True))
     if hello['version'] != VERSION or hello['hub'] == cfg['device'] or cfg.get('hub',hello['hub']) != hello['hub']:
         raise ValueError('Mã Mac mini đã thay đổi hoặc trùng máy này. Đã dừng đồng bộ.')
     with closing(connection(root)) as db, db:
         put(db,hub=hello['hub'],paired_role='client')
-    if not hello.get('loves'):
-        base, changes = without_loves(base), without_loves(changes)
-    result = send(dict(version=VERSION,hub=hello['hub'],device=cfg['device'],base=base,changes=changes,loves=True))
+    if not hello.get('more'):
+        base, changes = without_more(base), without_more(changes)
+    result = send(dict(version=VERSION,hub=hello['hub'],device=cfg['device'],base=base,changes=changes,more=True))
     if result['hub'] != hello['hub'] or result['version'] != VERSION:
         raise ValueError('Phản hồi từ sai trung tâm.')
     with transaction(root) as db:
@@ -270,13 +273,19 @@ def replicate(root, send):
             if key.startswith('mirror/'+cfg['device']+'/') and here != value:
                 raise ValueError('Kiểm tra bản lưu gốc trên máy này trước khi đồng bộ lại.')
             if here != value:
+                agreed = value
                 if digest(here) != base.get(key):
+                    # When this Mac's version wins, the next sync sends it to the hub.
+                    agreed = shared.merge(key, here, value)
+                if agreed is ...:
                     db.execute('INSERT OR REPLACE INTO conflicts VALUES (?,?,?)',(key,encode(here),encode(value)))
                     continue
-                apply(db,key,value,root)
-                received += 1
+                if agreed != here:
+                    apply(db,key,agreed,root)
+                    received += 1
             db.execute('INSERT OR REPLACE INTO baseline VALUES (?,?)',(key,digest(value)))
             db.execute('DELETE FROM conflicts WHERE key=?',(key,))
+        shared.listener.settle(db, 'ears.')
         put(db, last=time.time(), sent=len(result['accepted']), received=received, error='')
 
 
