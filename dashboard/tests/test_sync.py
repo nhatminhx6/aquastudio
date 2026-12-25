@@ -96,6 +96,46 @@ class SyncTest(TestCase):
         self.assertNotEqual(labels(self.a).enrich([dict(row)])[0]['classification']['method'],'manual')
         self.assertEqual(radar(self.a/'radar.sqlite',{})['rows'],[])
 
+    def test_favorites_are_shared_and_removed(self):
+        stars = lambda root: sync.favorites.read(root)
+        for pid in ('1','2'):
+            sync.favorites.change(self.a,pid,True)
+        sync.favorites.change(self.b,'3',True)
+        for root in (self.a,self.b,self.a):
+            self.run_sync(root)
+        for root in (self.hub,self.a,self.b):
+            self.assertEqual(set(stars(root)),{'1','2','3'})
+        sync.favorites.change(self.b,'1',False)
+        sync.favorites.change(self.hub,'2',False)
+        for root in (self.b,self.a):
+            self.run_sync(root)
+        for root in (self.hub,self.a,self.b):
+            self.assertEqual(stars(root),['3'])
+            self.assertFalse(sync.status(root)['conflicts'])
+        self.run_sync(self.a)
+        self.assertEqual((sync.status(self.a)['sent'],sync.status(self.a)['received']),(0,0))
+        (self.a/'favorites.json').unlink()
+        with self.assertRaisesRegex(ValueError,'favorites'):
+            self.run_sync(self.a)
+        self.assertEqual(stars(self.hub),['3'])
+
+    def test_favorites_wait_until_both_macs_are_updated(self):
+        sync.favorites.change(self.hub,'1',True)
+        sync.favorites.change(self.a,'2',True)
+        def old_client(req):
+            return self.send({k:v for k,v in req.items() if k!='loves'})
+        def old_hub(req):
+            self.assertFalse([k for k in req.get('changes',{}) if k.startswith('love/')])
+            reply = old_client(req)
+            self.assertFalse([k for k in reply.get('delta',{}) if k.startswith('love/')])
+            reply.pop('loves')
+            return reply
+        sync.replicate(self.a,old_hub)
+        self.assertEqual(sync.favorites.read(self.a),['2'])
+        self.run_sync(self.a)
+        for root in (self.hub,self.a):
+            self.assertEqual(set(sync.favorites.read(root)),{'1','2'})
+
     def test_remote_command_and_offline_retry(self):
         self.cash(self.a,**self.item)
         service=sync.Service(self.a)

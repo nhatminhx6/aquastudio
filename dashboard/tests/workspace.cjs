@@ -225,3 +225,21 @@ test('a favourite is kept when saved and undone when the server refuses',async()
  await toggle({id:'3'},()=>{},text=>{told=text})
  assert.match(told,/Không lưu được/)
 })
+test('hearts from another Mac show up without undoing a click here',()=>{
+ let painted=0
+ const make=set=>new Function('favorites','changePage','offsetPage','paintFavorites',code.slice(code.indexOf('function takeFavorites('),code.indexOf('// Also used by listener.js'))+';return takeFavorites')(set,()=>{},0,()=>painted++)
+ const kept=new Set(['1']),take=make(kept)
+ take(['1'],undefined)
+ assert.equal(painted,0)
+ take(['2','3'],undefined)
+ assert.deepEqual([...kept],['2','3'])
+ kept.edits=1
+ take([],undefined)
+ assert.equal(kept.size,2)
+ kept.pending=1
+ take([],1)
+ assert.equal(kept.size,2)
+ kept.pending=0
+ take([],1)
+ assert.equal(kept.size,0)
+})

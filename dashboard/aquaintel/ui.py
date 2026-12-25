@@ -26,6 +26,7 @@ from .storage import erase_posts, storage
 from .video import MAX_BODY, video
 from .native import EmbeddedJob, group_names
 from . import sync as dbsync
+from . import favorites as starred
 from .prices import quotes, written
 from .fishprices import fish_quotes
 from . import leads
@@ -316,25 +317,12 @@ def bury(ids):
     tmp.replace(path)
 
 
-FAVORITES = threading.Lock()
-
-
 def favorites():
-    path = BASE.parent / 'favorites.json'
-    return json.loads(path.read_text()) if path.exists() else []
+    return starred.read(BASE.parent)
 
 
 def set_favorite(pid, on):
-    """Remember starred posts by ID, newest last."""
-    if not isinstance(pid, str) or not 0 < len(pid) <= 200 or type(on) is not bool:
-        raise ValueError('Bài yêu thích không hợp lệ.')
-    with FAVORITES:
-        ids = [i for i in favorites() if i != pid] + [pid] * on
-        path = BASE.parent / 'favorites.json'
-        tmp = path.with_suffix('.tmp')
-        tmp.write_text(json.dumps(ids))
-        tmp.replace(path)
-    return ids
+    return starred.change(BASE.parent, pid, on)
 
 
 def heard_rows():

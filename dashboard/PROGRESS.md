@@ -4,6 +4,8 @@
 
 ## Trạng thái hiện tại
 
+25/12/2026 — Yêu thích đồng bộ giữa các máy qua Mac mini, gồm cả bỏ tim. Thay cho ghi chú bên dưới nói mục này riêng từng máy. Máy chạy bản cũ vẫn đồng bộ các phần khác như trước. Đổi otool -tV thành -tv trong tests/async_frames.py vì Xcode 16.2 bị treo. Chưa thử tim giữa hai máy thật.
+
 25/12/2026 — Thêm nút tim cho từng bài trong Dữ liệu thị trường và trong hộp chi tiết, cùng tab Yêu thích cạnh Tất cả nhóm. ID bài lưu ở data/favorites.json, riêng từng máy, không đồng bộ. Xóa bài hoặc xóa lượt quét trong Kho dữ liệu vẫn xóa cả bài yêu thích. Trang Thông báo (Kèo, Món đang theo dõi, Mọi bài) cũng có nút tim và dùng chung tab này. Bài từ Khách tiềm năng không có tim vì không nằm trong Dữ liệu. Chưa xem trong WKWebView.
 
 25/12/2026 — Danh sách nhóm hiện theo tên thay cho ID ở Cần mua, Thu thập (kể cả tiến độ từng nhóm) và Kho dữ liệu. Tên lấy từ tiêu đề trang mỗi lần quét, lưu ở data/group_names.json. Thêm nhóm bằng cách dán link, bỏ từng nhóm bằng nút. Chưa kiểm chứng việc tự lấy tên trong lượt quét WebKit thật.

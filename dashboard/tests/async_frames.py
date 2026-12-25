@@ -22,7 +22,7 @@ def check(path):
         raise SystemExit(f'cannot read {address:#x}')
     declared={name[:-2]:word(address+4) for name,address in symbols.items() if name.endswith('Tu')}
     used={};current=None
-    for line in run('otool','-arch','arm64','-tV',path).splitlines():
+    for line in run('otool','-arch','arm64','-tv',path).splitlines():
         if line.endswith(':') and not line.startswith('0'):
             name=line[:-1]
             current=re.sub(r'T[YQ]\d*_$','',name) if re.search(r'T[YQ]\d*_$',name) else name

@@ -42,6 +42,7 @@ Lịch đồng bộ chạy khi app máy con mở và máy thức. App kiểm tra
 | Phân loại | Chia sẻ nhãn thủ công và AI theo ID bài và nội dung. Mỗi máy tự tính lại nhãn quy tắc. |
 | Radar | Chia sẻ thông tin, ghi chú, trạng thái và thao tác xóa. Giữ cơ chế hết hạn hiện có. |
 | Sổ thu chi | Dùng mã riêng cho từng giao dịch. Cập nhật làm tăng phiên bản cục bộ để chặn lưu từ màn hình đã cũ. Giao dịch xóa giữ dấu xóa. |
+| Yêu thích | Chia sẻ thả tim và bỏ tim theo ID bài. Cả hai máy cần bản app có tính năng này. |
 | Riêng từng máy | Phiên Facebook, lịch thu thập, cấu hình kết nối, khóa API, khóa SSH và các tệp vận hành. |
 
 Khi cùng sửa khác nhau kể từ lần đồng bộ trước, máy con giữ bản hiện có và lưu bản trung tâm trong mục **Cần chọn phiên bản**. Chọn bản muốn giữ, sau đó bấm Đồng bộ ngay. Nếu dữ liệu lại thay đổi, kiểm tra phiên bản mới. Các máy khác tiếp tục nhận bản trên Mac mini cho đến khi lựa chọn được gửi thành công.

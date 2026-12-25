@@ -638,6 +638,7 @@ async function sync(action='state'){
   opt.hunt=el('hunt').checked
   opt.replace=!!live.schedule?.enabled
  }
+ const edits=favorites?.edits
  const resp=await fetch('/'+action,action==='state'?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(opt)})
  const s=await resp.json()
  if(!resp.ok){el('error').textContent=s.error;return}
@@ -649,7 +650,7 @@ async function sync(action='state'){
  }
  if(first||action==='resume')updateFilter()
  if(s.groupNames)groupNames=s.groupNames
- if(s.favorites&&!favorites){favorites=new Set(s.favorites);paintFavorites()}
+ if(s.favorites)takeFavorites(s.favorites,edits)
  showPlan(s)
  showGroups('groupUrls')
  showGroups('seekGroups')
@@ -884,6 +885,14 @@ function showFavorite(button,row){
 }
 // Every heart on screen, since one post can be listed more than once.
 function paintFavorites(){for(const b of document.querySelectorAll('.favorite[data-post]'))showFavorite(b,{id:b.dataset.post})}
+// Hearts can arrive from another Mac. A reply older than a click here is ignored.
+function takeFavorites(ids,edits){
+ if(!favorites){favorites=new Set(ids);paintFavorites();return}
+ if(favorites.pending||favorites.edits!==edits||ids.length===favorites.size&&ids.every(id=>favorites.has(id)))return
+ favorites.clear()
+ for(const id of ids)favorites.add(id)
+ changePage(offsetPage);paintFavorites()
+}
 // Also used by listener.js and deals.js. All of them fill the one Yêu thích tab.
 function favoriteButton(id,say){
  const button=document.createElement('button')
@@ -895,6 +904,8 @@ function favoriteButton(id,say){
 async function toggleFavorite(row,after=()=>{},say=text=>{if(text)el('summary').textContent=text}){
  const id=String(row.id),on=!favorites.has(id)
  const apply=value=>{if(value)favorites.add(id);else favorites.delete(id);changePage(offsetPage);paintFavorites();after()}
+ favorites.edits=(favorites.edits||0)+1
+ favorites.pending=(favorites.pending||0)+1
  apply(on)
  try{
   const response=await fetch('/favorite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,on})})
@@ -903,7 +914,7 @@ async function toggleFavorite(row,after=()=>{},say=text=>{if(text)el('summary').
  }catch{
   apply(!on)
   say('Không lưu được bài yêu thích. Anh thử lại nhé.')
- }
+ }finally{favorites.edits++;favorites.pending--}
 }
 function detail(row){
  const love=el('detailFavorite'),paint=()=>{showFavorite(love,row);el('detailFavoriteText').textContent=isFavorite(row)?'Đã yêu thích':'Yêu thích'}

@@ -13,6 +13,7 @@ import threading
 import time
 import uuid
 
+from . import favorites
 from .classification import ClassificationStore
 from .ledger import ledger
 from .radar import radar
@@ -132,10 +133,21 @@ def snapshot(db, root):
         data['label/'+encode([pid,h])] = [v,m,json.loads(p)]
     for rid,p,status,note,expiry in db.execute('SELECT * FROM leads.radar'):
         data['radar/'+rid] = [json.loads(p),status,note,expiry]
+    data.update({'love/'+pid:True for pid in favorites.read(root)})
     return data
 
 
-def apply(db, key, value):
+def without_loves(values):
+    return {k:v for k,v in values.items() if not k.startswith('love/')}
+
+
+def check_loves(root, base):
+    # A lost file is not a request to unstar everything on the other Macs.
+    if not (root/'favorites.json').exists() and any(v is not None and k.startswith('love/') for k,v in base.items()):
+        raise ValueError('Thiếu favorites.json. Dừng đồng bộ để bảo vệ dữ liệu.')
+
+
+def apply(db, key, value, root):
     kind, _, ident = key.partition('/')
     if kind == 'mirror':
         if not re.fullmatch(r'[a-f0-9]{32}/[a-f0-9]{64}', ident) or ident.startswith(settings(db)['device']+'/'):
@@ -144,6 +156,8 @@ def apply(db, key, value):
         db.execute('INSERT OR REPLACE INTO mirrors VALUES (?,?,?)', (key,stamp,encode(rows)))
     elif kind == 'hide' and value is True:
         db.execute('INSERT OR IGNORE INTO hidden VALUES (?)', (ident,))
+    elif kind == 'love' and value in (True, None):
+        favorites.change(root, ident, bool(value))
     elif kind == 'cash' and value is not None:
         row = db.execute('SELECT id FROM cash.sync_ids WHERE uid=?', (ident,)).fetchone()
         if row:
@@ -180,7 +194,7 @@ def exchange(root, request):
         cfg = settings(db)
     if cfg.get('role') != 'hub':
         raise ValueError('Chưa bật chế độ trung tâm trên Mac mini.')
-    result = dict(version=VERSION, hub=cfg['device'])
+    result = dict(version=VERSION, hub=cfg['device'], loves=True)
     if request.get('probe'):
         return result
     peer = request['device']
@@ -191,6 +205,10 @@ def exchange(root, request):
         if settings(db).get('role') != 'hub':
             raise ValueError('Đã tắt trung tâm.')
         data = snapshot(db, root)
+        # An app from before favorites were shared stops on unknown records.
+        if not request.get('loves'):
+            data, base, changes = map(without_loves, (data, base, changes))
+        check_loves(root, base)
         accepted = set()
         for key,value in changes.items():
             if key.startswith('mirror/') and not key.startswith('mirror/'+peer+'/'):
@@ -200,7 +218,7 @@ def exchange(root, request):
             if key.startswith('mirror/') and key in data and data[key][0] > value[0]:
                 raise ValueError('Bản lưu trên máy nguồn cũ hơn bản đã đồng bộ.')
             if key.startswith('mirror/') or digest(data.get(key)) == base.get(key):
-                apply(db,key,value)
+                apply(db,key,value,root)
                 data[key] = value
                 accepted.add(key)
         # A missing archive file is not an explicit deletion. Only a new
@@ -221,18 +239,21 @@ def replicate(root, send):
         if cfg.get('role') != 'client':
             raise ValueError('Chưa cấu hình máy con.')
         base = dict(db.execute('SELECT key,hash FROM baseline'))
+        check_loves(root, base)
         local = snapshot(db, root)
         changes = {k:local.get(k) for k in local.keys() | base.keys()
                    if digest(local.get(k)) != base.get(k)
                    and (not k.startswith('mirror/') or k.startswith('mirror/'+cfg['device']+'/'))
-                   and (k in local or k.startswith(('label/','radar/')))}
+                   and (k in local or k.startswith(('label/','radar/','love/')))}
     # Never hold database locks during network I/O.
     hello = send(dict(version=VERSION,probe=True))
     if hello['version'] != VERSION or hello['hub'] == cfg['device'] or cfg.get('hub',hello['hub']) != hello['hub']:
         raise ValueError('Mã Mac mini đã thay đổi hoặc trùng máy này. Đã dừng đồng bộ.')
     with closing(connection(root)) as db, db:
         put(db,hub=hello['hub'],paired_role='client')
-    result = send(dict(version=VERSION,hub=hello['hub'],device=cfg['device'],base=base,changes=changes))
+    if not hello.get('loves'):
+        base, changes = without_loves(base), without_loves(changes)
+    result = send(dict(version=VERSION,hub=hello['hub'],device=cfg['device'],base=base,changes=changes,loves=True))
     if result['hub'] != hello['hub'] or result['version'] != VERSION:
         raise ValueError('Phản hồi từ sai trung tâm.')
     with transaction(root) as db:
@@ -252,7 +273,7 @@ def replicate(root, send):
                 if digest(here) != base.get(key):
                     db.execute('INSERT OR REPLACE INTO conflicts VALUES (?,?,?)',(key,encode(here),encode(value)))
                     continue
-                apply(db,key,value)
+                apply(db,key,value,root)
                 received += 1
             db.execute('INSERT OR REPLACE INTO baseline VALUES (?,?)',(key,digest(value)))
             db.execute('DELETE FROM conflicts WHERE key=?',(key,))
@@ -266,7 +287,7 @@ def resolve(root, key, choice, token):
             raise ValueError('Dữ liệu đã thay đổi. Đồng bộ lại trước khi chọn.')
         remote = json.loads(row[1])
         if choice == 'remote':
-            apply(db,key,remote)
+            apply(db,key,remote,root)
         elif choice != 'local':
             raise ValueError('Chọn phiên bản cần giữ.')
         db.execute('INSERT OR REPLACE INTO baseline VALUES (?,?)',(key,digest(remote)))
