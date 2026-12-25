@@ -4,6 +4,12 @@
 
 ## Trạng thái hiện tại
 
+25/12/2026 — Thêm nút tim cho từng bài trong Dữ liệu thị trường và trong hộp chi tiết, cùng tab Yêu thích cạnh Tất cả nhóm. ID bài lưu ở data/favorites.json, riêng từng máy, không đồng bộ. Xóa bài hoặc xóa lượt quét trong Kho dữ liệu vẫn xóa cả bài yêu thích. Trang Thông báo (Kèo, Món đang theo dõi, Mọi bài) cũng có nút tim và dùng chung tab này. Bài từ Khách tiềm năng không có tim vì không nằm trong Dữ liệu. Chưa xem trong WKWebView.
+
+25/12/2026 — Danh sách nhóm hiện theo tên thay cho ID ở Cần mua, Thu thập (kể cả tiến độ từng nhóm) và Kho dữ liệu. Tên lấy từ tiêu đề trang mỗi lần quét, lưu ở data/group_names.json. Thêm nhóm bằng cách dán link, bỏ từng nhóm bằng nút. Chưa kiểm chứng việc tự lấy tên trong lượt quét WebKit thật.
+
+25/12/2026 — Gom menu trái từ 14 mục phẳng thành Dữ liệu, Thông báo và 4 nhóm bấm để mở: Mua bán, Thị trường, Cửa hàng, Hệ thống. Mỗi lúc mở một nhóm, vào trang nào thì nhóm đó tự mở. Nhãn nhỏ trên tiêu đề trang lấy theo tên nhóm. Đường dẫn các trang giữ nguyên. 40 test Node đạt, đã xem trên trình duyệt với bản thử không dữ liệu, chưa xem trong WKWebView.
+
 21/12/2026 — Thêm Customer Intent Radar (#radar) vào AquaIntel.app. Quét YouTube Data API theo dòng cá (cần key), đọc Google Alerts RSS (cần link feed), mở link tìm kiếm TikTok/Google/YouTube và nhập tín hiệu thủ công từ nguồn khác. Phân loại tiếng Việt, chấm điểm theo luật và gợi ý phản hồi, dedup theo nguồn/nội dung hoặc ID bình luận, quản lý trạng thái/ghi chú, lọc nguồn, mở URL nguyên gốc bằng trình duyệt mặc định, lưu riêng data/radar.sqlite. 27 test Python ngoại tuyến + 15 Node đạt; 2 HTTP test hiện hữu bị sandbox từ chối socket bind. Build Mac và kiểm chữ ký đạt. Chưa thử giao diện WKWebView hoặc nguồn thật do mạng/cổng localhost bị chặn và chưa có key/feed. Không có dữ liệu khách giả, chưa chạy LLM, chưa quét TikTok tự động hoặc gửi phản hồi tự động. Mở lại AquaIntel.app sau cập nhật; bước tiếp theo cấu hình key/feed và kiểm chứng trên mẫu công khai thật.
 
 18/12/2026 — Đồng bộ 6 tab bằng workspace.css. Menu trái trên desktop, thanh ngang khi thu nhỏ. Thu thập có bốn nút mục tiêu và thẻ tiến độ riêng, hiển thị theo trạng thái. Kiểm tra 23 test Python và 14 Node, gồm API CSS, điều hướng và ánh xạ 4 chế độ. Chưa kiểm tra trực quan trong WKWebView. Thoát và mở lại app để máy chủ nhận đường dẫn CSS mới.
@@ -214,3 +220,41 @@ Thêm đường truyền tự động Syncthing cho LAN và Internet, giữ SSH 
 - Thêm hai loại dòng trong entries: loss (cá chết) và have (cá có sẵn), total luôn bằng 0. Lệnh list của ledger chỉ trả in / out / fee. Giữ nguyên định dạng đồng bộ để không phải nâng VERSION.
 - Hao hụt trỏ tới lô bằng uid trong sync_ids, ghi ở đầu ghi chú dạng [lô …], vì id khác nhau giữa các máy.
 - Kiểm thử: test_stock.py, bấm thử trên trình duyệt với bản sao sổ thật. Chưa thử trong WKWebView và với Mac mini thật.
+
+### 2026-12-24 · Phân nhóm dữ liệu v2.0
+
+- Lỗi gốc: chỉ cần thấy từ khóa là gắn nhóm, nên bài đèn có "chân inox" hoặc bài nhắc tới hồ đều vào tab Hồ cá. Thêm classification/context.py để tách hàng đang rao với hàng chỉ nhắc tới và đối chiếu dấu tiếng Việt.
+- Trên 1.517 bài: 602 bài đổi nhóm, 42 bài rời Hồ cá, 161 bài bán hồ thật được thêm vào, Chưa xác định giảm từ 837 xuống 444.
+- Bài chỉ có kích thước hoặc chỉ có ảnh vẫn ở Chưa xác định. Chưa đo trên bài mới ngoài tập này.
+- Kiểm thử: test_classification.py thêm ca từ bài thật, xem lại tab Hồ cá trên bản sao dữ liệu. Chưa thử trong AquaIntel.app.
+
+### 2026-12-24 · Bóc giá cá
+
+- Thêm aquaintel/fishprices.py cho bài thuộc nhóm cá, nối vào ui.classify_rows và lượt quét Giá cá trong native.py. prices.quotes giữ nguyên cho Nhu cầu và làm dự phòng. Mỗi dòng giá thêm Nhóm, Giá số, Số lượng, Đơn vị, Đơn giá.
+- Gắn nhãn tay 79 giá từ bài cá đã lưu: bản cũ đúng 15, bản mới đúng 77. Bộ này dùng để sửa luật nên con số lạc quan. Trên price_evidence.csv chưa dùng khi viết luật, lần chạy đầu đúng 7/12 giá rõ và gán sai cá 1 dòng; đã sửa các lỗi đó. Cần đo lại trên bài mới quét.
+- Bảng giá từ 20 lên 87 dòng, gồm cả bài bán cá lẫn thiết bị. Vẫn ít vì đa số bài không ghi giá. Xem 18 ảnh của bài bán cá không giá: không ảnh nào ghi giá cá, nên chưa cần đọc chữ trong ảnh.
+- taxonomy.json: thêm tên gọi còn thiếu, chuyển "lk beo" (lau kính da beo) từ Tai tượng sang Pleco. Không bài nào đổi nhóm lớn.
+- Kiểm thử: test_fishprices.py, test_fishprices_ui.py, xem Bảng giá trên trình duyệt với bản sao dữ liệu. Chưa thử trong AquaIntel.app.
+
+### 2026-12-25 · Kèo: ghép khách tìm mua với hàng đang có
+
+- Thêm aquaintel/leads.py, deals.js, POST /deals và mục Kèo trong tab Thông báo. Ghép theo loài, size, khu vực với Kho cá trước, rồi bài bán của người khác. Chỉ soạn tin nhắn, không tự gửi.
+- Nhận khách tìm mua trên 52 bài gắn nhãn tay: phân loại cũ đúng 12, bộ của Thông báo đúng 45 nhưng thừa 21, bản mới đúng 50 và thừa 4. Bộ này dùng để sửa luật nên con số lạc quan. Ý mua mới cũng áp vào tab Dữ liệu.
+- Trên bản sao dữ liệu: 38 khách tìm cá trong 7 ngày, 32 có hàng để ghép, 14 khớp tốt (7 nhờ cá trong kho). Chưa liên hệ khách hay người bán nào nên chưa biết kèo nào chốt được.
+- Kho không ghi size và phẩm cá nên tin nhắn luôn nói sẽ xem lại. Chưa tính lời vì đa số bài không ghi giá.
+- Kiểm thử: test_leads.py, toàn bộ test Python và Node, bấm thử trên trình duyệt với bản sao dữ liệu. Chưa thử trong AquaIntel.app và với bài quét mới.
+
+### 2026-12-25 · Cần mua: tìm hàng theo số ngày
+
+- Thêm aquaintel/seek.py, seek.js, tab #seek, POST /seek (list, save, delete, mark, scan). EmbeddedJob.sweep trong native.py đọc lùi 1 đến 30 ngày một lần, gác lịch đang chạy rồi trả lại.
+- Trên bản sao dữ liệu, 7 ngày: 12 bài cho dàn hồ 2, 3 tầng, gồm 4 đúng món, 2 cần hỏi số tầng, 6 nhận đóng. Luật viết từ chính các bài này nên bài mới có thể sót.
+- Kiểm thử: test_seek.py, toàn bộ test Python và Node, bấm thử trên trình duyệt. Quét theo ngày mới thử bằng dữ liệu giả, chưa chạy với Facebook thật.
+
+### 2026-12-25 · Tách tin rao, cần mua, hỏi đáp, chuyện trò
+
+- Đọc và gán nhãn tay 1.590 bài khác nhau. Luật cũ chỉ nhận ra 43% tin rao và 2/100 câu hỏi; hơn nửa số bài là "Chưa xác định".
+- Thay bằng mô hình học từ các nhãn đó. Trên 379 bài giữ riêng: tách mua bán với hỏi / chuyện trò đúng 95,8% (luật cũ 62%). Chia 5 phần: 97,5% trên 93% bài đủ chắc, phần còn lại vào Chưa rõ.
+- Dữ liệu có hàng nút loại tin và nhãn bấm sửa được ngay dưới bài. Bỏ ba nút lọc cũ bị trùng.
+- Thông báo, Kèo, Cần mua dùng chung loại tin. Bài nhận nhầm là người mua giảm từ 48 còn 14 trên tập nhãn (chia 5 phần).
+- Còn yếu: Chuyện trò chỉ nhận ra 60%, nhiều bài khoe cá ngắn nằm ở Chưa rõ hoặc lẫn vào Tin rao. App chưa đọc ảnh nên bài không chữ luôn là Chưa rõ.
+- Chưa kiểm tra trong AquaIntel.app đang chạy; đã thử giao diện trên bản sao dữ liệu.

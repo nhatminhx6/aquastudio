@@ -2,7 +2,7 @@ import json
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest import TestCase
-from aquaintel.native import EmbeddedJob
+from aquaintel.native import EmbeddedJob, group_names
 
 
 class NativeTest(TestCase):
@@ -25,6 +25,15 @@ class NativeTest(TestCase):
             self.assertIsNone(job.rows()[0]['comments'])
             self.assertTrue(job.rows()[1]['url'].endswith('/posts/2/'))
             self.assertTrue((job.output/'posts.csv').exists())
+
+    def test_group_names_from_the_page_title(self):
+        with TemporaryDirectory() as tmp:
+            job = EmbeddedJob(Path(tmp)/'ui')
+            job.start(dict(url='https://www.facebook.com/groups/123/', limit=2, comments=False))
+            for title, name in (('Facebook', None), (None, None), ('(3) Hội cá | Sài Gòn | Facebook', 'Hội cá | Sài Gòn'),
+                                ('Facebook', 'Hội cá | Sài Gòn'), ('Tên mới | Facebook', 'Tên mới')):
+                job.batch(dict(token=job.poll()['token'], rows=[], title=title))
+                self.assertEqual(group_names(Path(tmp)).get('123'), name)
 
     def test_http(self):
         import threading

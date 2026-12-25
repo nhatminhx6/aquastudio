@@ -11,6 +11,7 @@ struct VideoProject: Codable {
     var clips=[Clip]()
     var caption=Caption(), music=Music()
     var volume=1.0
+    var watermark=false
 
     var canvas:CGSize {
         switch ratio {
@@ -171,10 +172,14 @@ final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
 }
 
 enum CaptionArt {
-    static func draw(_ caption:VideoProject.Caption,canvas:CGSize)->CIImage? {
+    /// The shop mark, copied into the app by macos/build.sh.
+    static let mark=Bundle.main.url(forResource:"watermark",withExtension:"png").flatMap {NSImage(contentsOf:$0)}
+
+    static func draw(_ caption:VideoProject.Caption,watermark:Bool,canvas:CGSize)->CIImage? {
+        let mark=watermark ? Self.mark : nil
         let logo=caption.logo.isEmpty ? nil : NSImage(contentsOfFile:caption.logo)
         let texts=[caption.name,caption.size,caption.price,caption.contact].map {$0.trimmingCharacters(in:.whitespacesAndNewlines)}
-        guard logo != nil || texts.contains(where:{!$0.isEmpty}) else {return nil}
+        guard logo != nil || mark != nil || texts.contains(where:{!$0.isEmpty}) else {return nil}
         guard let ctx=CGContext(data:nil,width:Int(canvas.width),height:Int(canvas.height),bitsPerComponent:8,bytesPerRow:0,
                                 space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {return nil}
         NSGraphicsContext.saveGraphicsState()
@@ -238,6 +243,15 @@ enum CaptionArt {
             let factor=min(200/logo.size.width,140/logo.size.height)
             let size=CGSize(width:logo.size.width*factor,height:logo.size.height*factor)
             logo.draw(in:CGRect(x:safe.left,y:atTop ? safe.bottom : canvas.height-safe.top-size.height,width:size.width,height:size.height))
+        }
+        // Same row as the logo, on the other side, so it never meets the caption.
+        if let mark {
+            let size=CGSize(width:400,height:400*mark.size.height/mark.size.width)
+            let right=atTop ? safe.right : 60
+            // The shadow keeps white readable on pale sand.
+            ctx.setShadow(offset:CGSize(width:0,height:-2),blur:10,color:CGColor(gray:0,alpha:0.6))
+            mark.draw(in:CGRect(x:canvas.width-right-size.width,y:atTop ? safe.bottom : canvas.height-safe.top-size.height,width:size.width,height:size.height),
+                      from:.zero,operation:.sourceOver,fraction:0.8)
         }
         return ctx.makeImage().map {CIImage(cgImage:$0)}
     }
@@ -350,7 +364,7 @@ final class VideoTimeline {
 
     /// compare shows the untouched footage on the left half. Exports never use it.
     func pictures(_ project:VideoProject,compare:Bool=false)->AVVideoComposition {
-        let overlay=CaptionArt.draw(project.caption,canvas:project.canvas)
+        let overlay=CaptionArt.draw(project.caption,watermark:project.watermark,canvas:project.canvas)
         let result=AVMutableVideoComposition()
         result.customVideoCompositorClass=FrameCompositor.self
         result.renderSize=project.canvas

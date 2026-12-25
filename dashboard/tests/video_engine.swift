@@ -162,6 +162,23 @@ import CoreImage
         let begin=try await loudness(file("card.mp4"),from:0.1,to:0.4),late=try await loudness(file("card.mp4"),from:1,to:1.3),tail=try await loudness(file("card.mp4"),from:1.9,to:2)
         check(begin>0.1&&late>0.05&&tail<begin/3,"music loops then fades \(begin) \(late) \(tail)")
 
+        // The shop mark sits opposite the caption, on the right, and only when switched on.
+        for (ratio,position) in [("9:16","bottom"),("9:16","top"),("1:1","bottom"),("16:9","top")] {
+            var marked=VideoProject();marked.ratio=ratio;marked.clips=[clip("wide.mov",0,0.3)];marked.caption = .init(name:"Fila",position:position)
+            let without=try await shot(render(marked,"mark.mp4"),0.1).rep
+            marked.watermark=true
+            let name="mark-"+ratio.replacingOccurrences(of:":",with:"x")+"-"+position
+            let with=try await shot(render(marked,name+".mp4"),0.1,save:name+".png").rep
+            var box=CGRect.null
+            for x in stride(from:0,to:with.pixelsWide,by:4) {for y in stride(from:0,to:with.pixelsHigh,by:4) {
+                let a=with.colorAt(x:x,y:y)!,b=without.colorAt(x:x,y:y)!
+                if abs(a.greenComponent-b.greenComponent)>0.3 {box=box.union(CGRect(x:x,y:y,width:1,height:1))}
+            }}
+            let middle=CGFloat(with.pixelsHigh)/2
+            // The logo can reach x=260 on the left of the same row.
+            check(box.midX>CGFloat(with.pixelsWide)/2&&box.minX>300&&(position=="top" ? box.minY>middle : box.maxY<middle),"watermark \(ratio) caption \(position) at \(box)")
+        }
+
         // Colour controls move in the direction their labels promise.
         project=VideoProject();project.ratio="16:9";project.clips=[clip("wide.mov",0,0.3)]
         func tint(_ x:Double=0.8,_ y:Double=0.75,_ change:(inout VideoProject.Look)->Void) async throws -> [Int] {

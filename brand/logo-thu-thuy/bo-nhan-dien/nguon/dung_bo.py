@@ -8,7 +8,7 @@ CH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 KEM, NAU, DO = "#F6F3E9", "#3A1D14", "#A8321F"
 for n in ("hinh", "ca", "hinh-trang"):
     vtracer.convert_image_to_svg_py(str(N / f"{n}.png"), str(N / f"{n}.svg"), colormode="color", mode="spline", filter_speckle=8, color_precision=7, layer_difference=8, corner_threshold=70, length_threshold=5, splice_threshold=60, path_precision=2)
-FONT = "https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Josefin+Sans:wght@300;400&display=block"
+FONT = "https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Josefin+Sans:wght@300;400;600&display=block"
 CSS = """*{box-sizing:border-box}body{margin:0}.p{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .t{font:700 1em/1.25 Charm;white-space:nowrap}.w{display:inline-flex;align-items:center;gap:.16em}
 .d{font:.25em/1.12 'Songti SC';width:1.42em;padding:.2em 0;border-radius:.16em;text-align:center;margin-top:1.2em}
@@ -18,6 +18,7 @@ def chu(size, c=NAU, sub="#7A5545", seal=DO, sc=KEM, tag=True):
 def h(px, n="hinh.png", x=""):
     return f'<img src="{n}" style="height:{px}px;{x}">'
 SLO = '<div class="g" style="font-size:{}px;color:{}">Thủy tĩnh ngư nhàn, tâm tự an</div>'
+LINK = '<div style="font:600 78px/1.3 Josefin Sans;color:#fff;text-align:center;white-space:nowrap;margin-top:34px">facebook.com/thuthuyaqua<br>thuthuyaqua.vn</div>'
 doc = lambda *a, **k: f'<div class="col" style="gap:70px">{h(1450)}{chu(330, *a, **k)}</div>'
 ngang = lambda *a, **k: f'<div style="display:flex;align-items:center;gap:90px">{h(820)}{chu(330, *a, **k)}</div>'
 cd = dict(c=KEM, sub="#E3C9A6")
@@ -32,7 +33,7 @@ A = {
  "facebook-bia-nen-toi": (1640, 624, NAU, f'<div style="display:flex;align-items:center;gap:80px">{h(500)}<div class="col" style="gap:26px">{chu(170, **cd)}{SLO.format(38, "#E3C9A6")}</div></div>'),
  "khung-bai-dang": (1080, 1080, None, f'<div style="position:absolute;left:0;right:0;bottom:0;height:150px;background:{KEM};display:flex;align-items:center;justify-content:space-between;padding:0 44px"><div style="display:flex;align-items:center;gap:22px">{h(124)}{chu(66, tag=False)}</div><div style="font:400 21px \'Josefin Sans\';letter-spacing:5px;color:#7A5545">CÁ CẢNH &amp; THỦY SINH</div></div>'),
  "story": (1080, 1920, KEM, f'<div class="col" style="gap:60px">{h(960)}{chu(190)}{SLO.format(50, "#7A5545")}</div>'),
- "watermark-trang": (1600, 620, None, f'<div style="display:flex;align-items:center;gap:60px">{h(540, "hinh-trang.png")}{chu(230, c="#fff", sub="#fff", seal="#fff", sc="#333")}</div>'),
+ "watermark-trang": (1600, 620, None, f'<div style="display:flex;align-items:center;gap:60px">{h(540, "hinh-trang.png")}<div class="col">{chu(230, c="#fff", seal="#fff", sc="#333", tag=False)}{LINK}</div></div>'),
  "con-dau": (600, 900, None, f'<div style="background:{DO};color:{KEM};font:340px/1.12 \'Songti SC\';width:480px;padding:40px 0;border-radius:50px;text-align:center">秋<br>水</div>'),
 }
 def page(w, ht, bg, body):

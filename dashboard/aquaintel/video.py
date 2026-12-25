@@ -55,12 +55,14 @@ def validate(data: dict) -> dict:
     caption['style'] = choice(data['caption']['style'], ('card', 'plain', 'badge'))
     caption['position'] = choice(data['caption']['position'], ('bottom', 'top'))
     caption['logo'] = file_path(data['caption']['logo'], True)
+    if type(data['watermark']) is not bool:
+        raise ValueError('Thông số video không hợp lệ.')
     return dict(ratio=choice(data['ratio'], ('9:16', '1:1', '16:9')),
                 fit=choice(data['fit'], ('fill', 'blur')), clips=result,
                 caption=caption,
                 music=dict(path=file_path(data['music']['path'], True),
                            volume=number(data['music']['volume'], 0, 1)),
-                volume=number(data['volume'], 0, 1))
+                volume=number(data['volume'], 0, 1), watermark=data['watermark'])
 
 
 def video(path: Path, request: dict):

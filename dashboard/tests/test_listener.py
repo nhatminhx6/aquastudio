@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from aquaintel.listener import connect, Watcher, listener, match, offer, phrases, unread
+from aquaintel.listener import connect, intent, Watcher, listener, match, offer, phrases, unread
 from aquaintel.native import EmbeddedJob
 
 
@@ -64,6 +64,18 @@ class ListenerTest(TestCase):
         self.assertEqual(found('2 tần,3 tần'), ['1'])
         self.assertEqual(found('fila, 2 tan'), ['1', '2'])
         self.assertEqual(found('2'), [])
+
+    def test_each_listing_names_the_post_to_star(self):
+        rows = [dict(id=1, text='Bán fila 50k'), dict(id='2', text='Hỏi giá', comments=[dict(id='c9', text='Mình bán fila nè')]),
+                dict(id='radar/7', text='Bán fila đẹp')]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'listener.sqlite'
+            alerts = listener(path, dict(action='save', kind='any', words='fila'), lambda: rows)['alerts']
+            self.assertEqual({a['text']: a['post'] for a in alerts}, {'Bán fila 50k': '1', 'Mình bán fila nè': '2', 'Bán fila đẹp': None})
+            gone = listener(path, dict(action='list'), lambda: rows[1:])['alerts']
+            self.assertNotIn('post', next(a for a in gone if a['text'] == 'Bán fila 50k'))
+        found = listener(Path('unused'), dict(action='feed', words='fila'), lambda: rows)['posts']
+        self.assertEqual({p['text']: p['post'] for p in found}, {'Bán fila 50k': '1', 'Mình bán fila nè': '2', 'Bán fila đẹp': None})
 
     def test_store(self):
         with TemporaryDirectory() as tmp:
@@ -142,6 +154,18 @@ class ListenerTest(TestCase):
             stamp[0] = 2
             watcher.check()
             self.assertEqual(unread(path), 1)
+
+    def test_update_drops_alerts_it_no_longer_accepts(self):
+        self.assertEqual(intent('Trải nghiệm xong, cần thy lánh'), 'sell')
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'listener.sqlite'
+            rows = [dict(id='1', text='Tìm fila', url=''), dict(id='2', text='Cần tìm mi fila', url='')]
+            listener(path, dict(action='save', kind='buy', words='hồng mi'), lambda: rows)
+            with connect(path) as db:
+                db.execute('PRAGMA user_version=2')
+                db.execute("UPDATE alerts SET payload=replace(payload,'Cần tìm mi fila','Cần thy lánh mi fila') WHERE source='2'")
+            Watcher(path, lambda: 1, lambda: []).check()
+            self.assertEqual([a['text'] for a in listener(path, dict(action='list'), lambda: rows)['alerts']], ['Tìm fila'])
 
     def test_posts_dropped_by_the_price_filter_are_heard(self):
         with TemporaryDirectory() as tmp:

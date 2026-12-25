@@ -10,8 +10,16 @@ nav a{padding:12px 14px;border-radius:10px;color:#bcd1da;font-size:14px;font-wei
 nav a:hover{background:#ffffff0c;color:white}
 nav a.active{background:#205265;color:#fff;font-weight:650}
 nav a.active .glyph{color:#81ecda}
-nav a:last-child{margin-top:16px;position:relative}
-nav a:last-child:before{content:'';position:absolute;left:8px;right:8px;top:-11px;height:1px;background:#ffffff20}
+.nav-group{border-top:1px solid #ffffff1a;padding-top:5px}
+nav>a+.nav-group{margin-top:8px}
+.nav-group>button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:11px 14px;border:0;border-radius:10px;background:none;color:#bcd1da;font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
+.nav-group>button:hover{background:#ffffff0c;color:white}
+.nav-group>button[aria-expanded=true]{color:white}
+:is(nav a,.nav-group>button):focus-visible{outline:2px solid #81ecda;outline-offset:-2px}
+.chevron{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.7;transition:transform .14s}
+[aria-expanded=true]>.chevron{transform:rotate(90deg)}
+.nav-links{display:flex;flex-direction:column;gap:3px;padding-bottom:5px}
+.nav-links a{padding-block:10px}
 header small{margin:auto 8px 0;padding:14px 0 0;border-top:1px solid #ffffff20;color:#acccd5}
 main{width:auto;max-width:1370px;margin:0 0 0 var(--rail);padding:26px clamp(18px,3vw,46px) 30px}
 .heading{gap:12px;margin-bottom:20px}
@@ -33,7 +41,8 @@ button.primary,#cash button.primary{background:var(--aqua);border-color:var(--aq
 button.primary:not(:disabled):hover{background:#006a62}
 #collect{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(265px,1fr);gap:16px;align-items:stretch}
 .setup,.run{padding:22px}
-#form{height:100%;display:flex;flex-direction:column}
+.setup{display:flex;flex-direction:column}
+#form{flex:1;display:flex;flex-direction:column}
 .modeLabel,#priceOptions,.tuning{margin-top:16px}
 #jobModes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:6px}
 #jobModes button{flex-direction:column;justify-content:center;gap:5px;padding:10px 0;font-size:13px;font-weight:550;color:#496274;border-color:var(--line)}
@@ -49,8 +58,10 @@ button.primary:not(:disabled):hover{background:#006a62}
 #error:empty{display:none}
 .actions{margin-top:auto;padding-top:18px;flex-wrap:wrap}
 .actions button{justify-content:center;padding:11px 14px;font-size:14px}
-#start,#stop{flex:1}
-#stop{color:#a3392e;background:#fff5f2;border-color:#f3cec8}
+#start{flex:1}
+#stop{padding:11px 20px;font-size:14px;white-space:nowrap;color:white;background:#b3402f;border-color:#b3402f}
+#stop:not(:disabled):hover{background:#97331f;border-color:#97331f}
+body:not([data-page=collect]) #stop{display:none}
 .run{display:flex;flex-direction:column}
 .runHead{justify-content:space-between}
 #runMode:not(:empty){font-size:12px;background:var(--wash);color:#086e66;border-radius:20px;padding:4px 10px}
@@ -111,8 +122,10 @@ table a:hover{text-decoration:underline}
  :root{--rail:0px}
  header{position:static;flex-direction:row;flex-wrap:wrap;width:100%;padding:10px 16px;gap:10px}
  nav{flex-direction:row;order:3;overflow:auto;width:100%}
- nav a,nav a:last-child{margin:0;padding:7px 10px;font-size:13px;gap:6px;white-space:nowrap}
- nav a:last-child:before{display:none}
+ nav a{margin:0;padding:7px 10px;font-size:13px;gap:6px;white-space:nowrap}
+ .nav-group,nav>a+.nav-group{display:flex;flex:none;margin:0;padding:0;border:0}
+ .nav-group>button{padding:7px 10px;font-size:13px;gap:5px}
+ .nav-links{flex-direction:row;padding:0}
  header small{margin:auto 0 auto auto;padding:0;border:0}
  .wordmark .app-icon{width:25px;height:25px;border-radius:6px}
  .heading label{width:auto}
@@ -200,7 +213,6 @@ body.data-focus>main{width:100%;margin:0;padding:12px 16px}
  body.data-workspace #pick select{width:min(210px,43vw)}
  body.data-workspace #posts .tools{gap:5px}
  body.data-workspace #posts #categoryFilter,body.data-workspace #posts #intentFilter{min-width:115px}
- body.data-workspace #posts #filters button{font-size:11px;padding:5px 8px}
 }
 @media(max-height:620px){
  body.data-workspace .heading{margin-bottom:7px}
@@ -276,3 +288,42 @@ body.scan-bar{--top:36px;padding-top:var(--top)}
 #scanBar.on svg{width:20px;height:20px;animation:scan-spin 1.4s linear infinite}
 @keyframes scan-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#scanBar.on svg{animation:none}}
+
+/* Facebook groups by name */
+.group-picker{margin:0 0 14px}
+.group-picker .modeLabel{margin:0}
+.group-picker ol{list-style:none;margin:8px 0;padding:0;border:1px solid var(--line);border-radius:10px}
+.group-picker ol:empty{display:none}
+.group-picker li{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.group-picker li+li{border-top:1px solid var(--line)}
+.group-picker li a{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;color:var(--ink);text-decoration:none}
+.group-picker li a:hover{color:var(--aqua);text-decoration:underline}
+.group-picker li small{font-size:12px}
+.group-picker li button{flex:none;padding:4px 10px;font-size:12px}
+.group-add{display:flex;gap:8px}
+.group-picker .group-add input{flex:1;margin:0}
+.group-add button{flex:none;padding:0 14px;font-size:13px;white-space:nowrap}
+.group-picker>small{display:block;margin-top:6px;color:#a3392e}
+.group-picker>small:empty{display:none}
+.heart{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.favorite{display:inline-flex;align-items:center;gap:6px}
+#posts .favorite{flex:none;border:0;background:none;padding:3px;margin:-2px -4px 0;color:#7b919e;border-radius:6px}
+#posts .favorite:hover:not(:disabled){color:#c93a55;background:#fdecef}
+.favorite[aria-pressed=true],#posts .favorite[aria-pressed=true]{color:#c93a55}
+.favorite[aria-pressed=true] .heart{fill:currentColor}
+.favorite:focus-visible{outline:2px solid var(--aqua);outline-offset:1px}
+#categoryTabs .heart{width:14px;height:14px;color:#c93a55;fill:currentColor}
+#categoryTabs [aria-pressed=true] .heart{color:#ff9db0}
+/* What a post is for: the first choice on the page, so it is larger than the product tabs below. */
+#kindTabs{display:flex;gap:6px;flex:none;overflow-x:auto;scrollbar-width:thin;margin:0 0 9px;padding:0 0 3px}
+#kindTabs button{display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 13px;border-radius:9px;font-size:14px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line)}
+#kindTabs b{font-size:12px;font-weight:600;color:#607684}
+#kindTabs button:hover:not([aria-pressed=true]){border-color:#81bdb6;background:#eaf6f2}
+#kindTabs button[aria-pressed=true]{color:#fff;background:var(--navy);border-color:var(--navy)}
+#kindTabs [aria-pressed=true] b{color:#d5e3ea}
+#kindTabs button:focus-visible,#posts .kind-tag:focus-visible{outline:2px solid var(--aqua);outline-offset:1px}
+#posts .kind-tag{field-sizing:content;width:auto;min-width:0;height:auto;margin:0;padding:2px 20px 2px 7px;font-size:11px;line-height:1.4;font-weight:600;border:1px solid transparent;border-radius:5px;background-color:#f0f2f4;background-position:right 5px center;background-size:11px;color:#596a73;cursor:pointer}
+#posts .kind-tag.offer{background-color:#e9f2f6;color:#345668}
+#posts .kind-tag.want{background-color:#e0f4eb;color:#066644}
+#posts .kind-tag.unsure{background-color:#fff6e5;color:#6b4700}
+#posts .kind-tag:hover{border-color:currentColor}

@@ -1,13 +1,14 @@
 ;(()=>{
  const e=id=>document.getElementById(id)
- const kinds={any:'Mọi tin',buy:'Tìm mua',sell:'Rao bán'}
+ const kinds={any:'Mọi tin',buy:'Tìm mua',sell:'Rao bán',question:'Hỏi đáp',talk:'Chuyện trò'}
  let data={rules:[],alerts:[],unread:0},kind='any',editing=null,loaded=false,busy=false
- let feed={posts:[],total:0},view='all',ready=false,asked='',limit=200,heat='',latest=0,timer,mark,loadedAt=0,marking=false
+ let feed={posts:[],total:0},view='match',picked='',ready=false,asked='',limit=200,heat='',latest=0,timer,mark,loadedAt=0,marking=false
+ let offers=0 // New deals, counted by deals.js.
  // Alerts first shown during this visit keep their dot and place after the badge clears.
  const news=new Set()
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
  const button=(text,run)=>{const b=node('button',text);b.type='button';b.onclick=run;return b}
- function count(n){e('bellCount').hidden=!n;e('bellCount').textContent=n>99?'99+':n||''}
+ function count(n){n+=offers;e('bellCount').hidden=!n;e('bellCount').textContent=n>99?'99+':n||''}
  async function api(body){
   try{
    const response=await fetch('/listener',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -28,8 +29,8 @@
   e('bellWords').value=rule?.words||''
   e('bellSave').textContent=rule?'Lưu':'Báo chuông món này'
   e('bellCancel').hidden=!rule
-  if(rule){choose(rule.kind);e('bellWords').focus()}
-  typed(!rule)
+  if(rule){choose(rule.kind);show('all');e('bellWords').focus()}
+  typed()
  }
  function render(){
   count(data.unread)
@@ -46,10 +47,8 @@
    row.append(info,button(rule.enabled?'Tạm dừng':'Nghe lại',()=>api({action:'toggle',id:rule.id,enabled:!rule.enabled})),button('Sửa',()=>edit(rule)),remove)
    rules.append(row)
   }
-  const filter=e('bellFilter'),picked=filter.value
-  filter.replaceChildren()
-  for(const [value,label] of [['','Mọi mục'],...data.rules.map(r=>[String(r.id),kinds[r.kind]+' · '+r.words])]){const o=node('option',label);o.value=value;filter.append(o)}
-  filter.value=data.rules.some(r=>String(r.id)===picked)?picked:''
+  e('bellManage').hidden=!data.rules.length
+  if(!data.rules.some(r=>r.id===picked))picked=''
   rows()
  }
  // The date alone hides how fresh a post is, so the newest ones get the hottest color.
@@ -61,18 +60,54 @@
  const isNew=a=>!a.seen||news.has(a.id)
  function show(value){
   view=value
+  const deal=value==='deal'
+  e('bellBoard').hidden=deal;e('dealBoard').hidden=!deal
+  if(deal)window.openDeals()
   document.querySelectorAll('[data-bell-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.bellView===value)))
   rows()
  }
+ const title=rule=>(rule.kind==='any'?'':kinds[rule.kind]+' ')+rule.words
+ const pick=id=>{picked=id;heat='';rows()}
+ // New ones first, then the latest posting date. Undated posts sink, as in Mọi bài.
+ const order=(a,b)=>isNew(b)-isNew(a)||!!b.published_at-!!a.published_at||timeOf(b)-timeOf(a)
  const readAll=()=>api({action:'read_all',upto:Math.max(0,...data.alerts.map(a=>a.id))})
+ function card(row,rule,open){
+  const fresh=rule&&isNew(row)
+  const item=node('article',undefined,'bell-item '+heatOf(row)),head=node('div'),foot=node('div',undefined,'bell-foot')
+  if(fresh){const dot=node('span',undefined,'bell-dot');dot.setAttribute('role','img');dot.setAttribute('aria-label','Tin mới');head.append(dot)}
+  head.append(node('span',row.published_at?ago(row.published_at):'Chưa rõ giờ đăng','bell-age'))
+  if(!rule&&row.purpose)head.append(node('span',kinds[row.purpose],'bell-tag '+row.purpose))
+  if(row.comment)head.append(node('small','Bình luận'))
+  if(row.post)head.append(favoriteButton(row.post,text=>{e('bellError').textContent=text}))
+  item.append(head,timeNode(row),node('p',row.line||'Bài chỉ có ảnh hoặc video','bell-line'))
+  if(row.text.trim()!==row.line.trim()){
+   const more=node('details');more.dataset.key=view+row.id;more.open=open.has(more.dataset.key)
+   more.append(node('summary','Xem cả tin'),node('p',row.text));item.append(more)
+  }
+  if(row.url.startsWith('https://')){
+   const link=node('a','Mở bài gốc ↗');link.href=row.url;link.rel='noopener noreferrer'
+   foot.append(link)
+  }
+  item.append(foot)
+  return item
+ }
  function rows(){
-  const area=e('bellRows'),matches=view==='match',minutes=Number(e('bellTime').value),since=minutes?Date.now()-minutes*6e4:0
-  const source=matches?data.alerts.filter(a=>!e('bellFilter').value||String(a.rule)===e('bellFilter').value).sort((a,b)=>isNew(b)-isNew(a)):feed.posts
+  const area=e('bellRows'),matches=view==='match',minutes=matches?0:Number(e('bellTime').value),since=minutes?Date.now()-minutes*6e4:0
+  const source=matches?data.alerts.filter(a=>!picked||a.rule===picked).sort(order):feed.posts
   // A short window needs a real posting date. The time we first saw a post says nothing about its age.
   const inTime=source.filter(a=>!since||(a.published_at||minutes>1440?timeOf(a)>=since:false))
   const open=new Set([...area.querySelectorAll('details[open]')].map(d=>d.dataset.key))
   area.replaceChildren()
-  e('bellFilter').hidden=!matches
+  e('bellForm').hidden=matches||view==='deal'
+  e('bellWatch').hidden=!matches
+  e('bellTime').hidden=matches
+  e('bellAdd').hidden=!matches
+  e('bellPick').replaceChildren(...(data.rules.length>1?[{id:''},...data.rules]:[]).map(rule=>{
+   const own=data.alerts.filter(a=>!rule.id||a.rule===rule.id),fresh=own.filter(a=>!a.seen).length
+   const b=button((rule.id?title(rule):'Tất cả')+' · '+own.length+(fresh?' ('+fresh+' mới)':''),()=>pick(rule.id))
+   b.setAttribute('aria-pressed',String(picked===rule.id))
+   return b
+  }))
   e('bellReadAll').hidden=!matches||!data.unread
   e('bellNew').textContent=data.unread?' · '+data.unread+' mới':''
   const shown=heat?inTime.filter(a=>heatOf(a)===heat):inTime,tally={};for(const row of inTime){const h=heatOf(row);tally[h]=(tally[h]||0)+1}
@@ -90,26 +125,21 @@
   }))
   e('bellHeat').hidden=!inTime.length&&!heat
   e('bellEmpty').hidden=shown.length>0
-  e('bellEmpty').textContent=!matches&&!ready?'Đang tải bài…':(since||heat)&&source.length?'Không có bài nào trong khoảng thời gian này.':matches?data.rules.length?'Chưa có tin nào khớp. Có tin mới thì chuông sẽ hiện số.':'Chưa nghe món nào. Gõ tên món ở trên rồi bấm Báo chuông món này.':asked?'Chưa có bài nào khớp “'+asked+'”.':'Chưa có bài nào. Vào Thu thập để quét nhóm.'
+  e('bellEmpty').textContent=!matches&&!ready?'Đang tải bài…':(since||heat)&&source.length?'Không có bài nào trong khoảng thời gian này.':matches?!loaded?'Đang tải…':data.rules.length?'Chưa có bài nào khớp. Có bài mới thì chuông sẽ hiện số.':'Chưa theo dõi món nào. Bấm Thêm món để bắt đầu.':asked?'Chưa có bài nào khớp “'+asked+'”.':'Chưa có bài nào. Vào Thu thập để quét nhóm.'
   e('bellMore').hidden=matches||feed.posts.length>=feed.total
   e('bellMore').textContent='Hiện thêm · đang có '+feed.posts.length+' / '+feed.total+' bài'
-  for(const row of shown){
-   const rule=matches&&data.rules.find(r=>r.id===row.rule),mark=rule?rule.kind:row.purpose,fresh=matches&&isNew(row)
-   const item=node('article',undefined,'bell-item '+heatOf(row)),head=node('div'),foot=node('div',undefined,'bell-foot')
-   if(fresh){const dot=node('span',undefined,'bell-dot');dot.setAttribute('role','img');dot.setAttribute('aria-label','Tin mới');head.append(dot)}
-   head.append(node('span',row.published_at?ago(row.published_at):'Chưa rõ giờ đăng','bell-age'))
-   if(mark)head.append(node('span',kinds[mark],'bell-tag '+mark))
-   head.append(node('small',[rule&&rule.words,row.comment&&'Bình luận'].filter(Boolean).join(' · ')))
-   item.append(head,timeNode(row),node('p',row.line||'Bài chỉ có ảnh hoặc video','bell-line'))
-   if(row.text.trim()!==row.line.trim()){
-    const more=node('details');more.dataset.key=view+row.id;more.open=open.has(more.dataset.key)
-    more.append(node('summary','Xem cả tin'),node('p',row.text));item.append(more)
+  // One block per watched item, so a post is never far from the reason it is listed.
+  const groups=matches?data.rules.filter(r=>!picked||r.id===picked).map(rule=>[rule,shown.filter(a=>a.rule===rule.id)]).filter(g=>g[1].length||!heat).sort((a,b)=>b[1].some(isNew)-a[1].some(isNew)):[[null,shown]]
+  for(const [rule,list] of groups){
+   if(rule&&shown.length){
+    const top=node('div',undefined,'bell-group')
+    top.append(node('h3',title(rule)),node('small',list.length?list.length+' bài'+(rule.enabled?'':' · đang tạm dừng'):'Chưa có bài nào khớp'))
+    area.append(top)
    }
-   if(row.url.startsWith('https://')){
-    const link=node('a','Mở bài gốc ↗');link.href=row.url;link.rel='noopener noreferrer'
-    foot.append(link)
-   }
-   item.append(foot);area.append(item)
+   // Every new one stays visible, since seeing them clears the badge.
+   const few=rule&&!picked&&groups.length>1?Math.max(5,list.filter(isNew).length):list.length
+   for(const row of list.slice(0,few))area.append(card(row,rule,open))
+   if(list.length>few)area.append(button('Xem hết '+list.length+' bài '+title(rule),()=>{const h=heat;pick(rule.id);heat=h;rows();e('listener').scrollIntoView()}))
   }
   // Seeing the alerts is enough to clear the badge, unless a filter hides some of them.
   const unseen=data.alerts.filter(a=>!a.seen)
@@ -128,13 +158,14 @@
    feed=result;asked=words;ready=true;e('bellError').textContent='';rows()
   }catch(err){if(turn===latest)e('bellError').textContent=err.message}
  }
- function typed(stay){
+ function typed(){
   e('bellSave').disabled=!e('bellWords').value.trim()
-  limit=200;clearTimeout(timer);timer=setTimeout(()=>{if(stay!==true&&view!=='all')show('all');load()},300)
+  limit=200;clearTimeout(timer);timer=setTimeout(load,300)
  }
  // Called with every /state poll, on any tab.
  window.setBell=state=>{
   if(state.unread===undefined)return
+  window.setDeals(offers=state.deals||0)
   count(state.unread)
   const plan=state.schedule?.enabled?state.schedule:null
   e('bellSource').hidden=false
@@ -145,16 +176,19 @@
   if(loaded&&location.hash==='#listener'&&state.unread!==data.unread&&!busy){busy=true;api({action:'list'}).finally(()=>{busy=false})}
  }
  window.openListener=async()=>{
-  news.clear();load()
-  if(await api({action:'list'})&&data.unread){e('bellFilter').value=e('bellTime').value=heat='';show('match')}
+  news.clear();load();picked=heat='';e('bellDone').textContent=''
+  show(offers?'deal':'match')
+  await api({action:'list'})
  }
+ window.dealCount=n=>{offers=n;count(data.unread)}
  setInterval(()=>{if(loaded&&location.hash==='#listener'&&!document.hidden)rows()},60000)
  document.querySelectorAll('[data-bell-kind]').forEach(b=>{b.onclick=()=>{choose(b.dataset.bellKind);typed()}})
- document.querySelectorAll('[data-bell-view]').forEach(b=>{b.onclick=()=>show(b.dataset.bellView)})
+ document.querySelectorAll('[data-bell-view]').forEach(b=>{b.onclick=()=>{heat='';if(editing!==null){edit();choose('any')}show(b.dataset.bellView)}})
  e('bellWords').oninput=typed
  e('bellMore').onclick=()=>{limit+=200;load()}
- e('bellCancel').onclick=()=>edit()
- e('bellFilter').onchange=e('bellTime').onchange=rows
+ e('bellCancel').onclick=()=>{edit();choose('any');show('match')}
+ e('bellAdd').onclick=()=>{e('bellDone').textContent='';edit();choose('any');show('all');e('bellWords').focus()}
+ e('bellTime').onchange=rows
  e('bellReadAll').onclick=readAll
  document.addEventListener('visibilitychange',()=>{if(loaded&&location.hash==='#listener')rows()})
  e('bellForm').onsubmit=async event=>{
@@ -163,7 +197,8 @@
   const result=await api({action:'save',kind,words:e('bellWords').value,...(editing===null?{}:{id:editing})})
   e('bellSave').disabled=false
   if(!result)return
-  edit();choose('any');show('match')
-  e('bellDone').textContent='Đã lưu. '+(result.added?'Có '+result.added+' tin cũ khớp, xem bên dưới. ':'Chưa có tin cũ nào khớp. ')+'Tin mới sẽ hiện số ở chuông.'
+  const own=editing??Math.max(...result.rules.map(r=>r.id))
+  edit();choose('any');heat='';picked=own;show('match')
+  e('bellDone').textContent='Đã lưu. '+(result.added?'Có '+result.added+' bài cũ khớp, xem bên dưới. ':'Chưa có bài cũ nào khớp. ')+'Tin mới sẽ hiện số ở chuông.'
  }
 })()

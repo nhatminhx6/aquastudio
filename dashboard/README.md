@@ -73,6 +73,9 @@ Trong Thu thập, tên cá là bộ lọc tùy chọn cho cả Giá cá và Nhu 
 
 Trong Nhu cầu, nhập lại tên để quét cả bản lưu cũ, hoặc để trống để tự phân tích từ tên trong bảng giá và các lượt khảo sát. Chọn Tất cả nếu bản lưu thiếu ngày đăng. Các kỳ 7/30/90 ngày dùng ngày đăng theo giờ Việt Nam. Bấm tên cá để xem từng câu, size, giá và nguồn. Số lượt chưa khử trùng theo người. Các bài dài giống hệt sau chuẩn hóa được gộp theo nội dung, bình luận thiếu ID được gộp theo bài và câu. Giá trên tin tìm mua là ngân sách đề nghị. Không dùng tỷ lệ tín hiệu/bài chào làm ước lượng doanh số.
 
+
+**Bảng giá:** đọc cả cách ghi né bộ lọc như `6.0.0`, `5OOk`, `3 xị`, `100xu`, `1đ1`, `một trăm ka`, `400/1` và số viết tắt như `11 thần tiên (150)`. Cột Giá mỗi con chỉ có số khi bài ghi rõ bán mấy con. Giá che số (`3xx`, `2@@`), khoảng giá (`3-5k`) và `4m` bị bỏ qua, không đoán. Tìm theo tên nhóm cũng ra tên gọi khác, ví dụ "hồng mi bóng đêm" ra cả fila.
+
 ## Sổ thu chi
 
 Mở Nhập / Bán. Chọn Nhập hàng, Bán hàng hoặc Chi phí và ghi khoản đã thanh toán theo ngày, nhóm hàng, số lượng và đơn giá. Tiền trong sổ tính bằng nghìn đồng: gõ 120 là 120k, 2,5 là 2.500 đồng. Ghi phí riêng để tránh tính hai lần. Các thẻ tổng và biểu đồ dùng khoảng thời gian ở đầu trang. Lịch sử chia hai cột: nhập hàng và chi phí bên trái, bán hàng bên phải, mỗi cột có tổng riêng. Bộ lọc trong lịch sử chỉ đổi danh sách và tổng của hai cột. Sửa giao dịch để chỉnh hoặc xóa mềm. Tồn kho và lãi của cá xem trong Kho cá. Sổ không quản lý công nợ. Thoát app trước khi sao lưu riêng data/cashbook.sqlite. Chạy kiểm thử bằng `.venv/bin/python -m unittest discover -s tests` và `node --test tests/*.cjs`.
@@ -100,19 +103,29 @@ Mở lại **AquaIntel.app → Khách tiềm năng**. Danh sách mặc định g
 
 Tài liệu adapter: [YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list), [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list). Kiểm tra quota trên Google Cloud trước khi chạy; không có lịch chạy tự động.
 
+## Cần mua · tìm món anh muốn mua
+
+Tab **Cần mua** tìm bài đang bán món anh cần trong 1 đến 30 ngày qua. Có sẵn món `dàn hồ 2 tầng, dàn hồ 3 tầng`, bấm **Thêm món** cho món khác.
+
+- **Tìm** chỉ xem bài đã lưu trong máy. **Quét Facebook x ngày** đọc lùi từng nhóm tới đủ số ngày, tối đa 600 bài mỗi nhóm, không lấy bình luận. Lịch quét đang chạy tạm nghỉ rồi tự chạy lại. Bấm Dừng quét thì lịch cũ cũng chạy lại.
+- Dàn hồ có luật riêng: hiểu `2 tần`, `3 tằng`, `kệ 2 lần`, bỏ khay, baki và bài của người đi mua. **Đúng món** là bài ghi đúng số tầng, **Cần hỏi số tầng** là dàn hồ không ghi, **Nhận đóng theo yêu cầu** là xưởng. Món khác khớp theo từ khóa như Thông báo.
+- Chọn khu vực vẫn giữ bài không ghi khu vực. Trạng thái lưu ở `data/seek.sqlite`, không đồng bộ.
+
 ## Thông báo · nghe tin mua bán
 
 Tab **Thông báo** (hình chuông) báo khi có tin khớp món anh đang theo dõi. Chỉ hiện số trên chuông trong app, không dùng thông báo macOS và không phát âm thanh.
 
+- **Kèo:** khách đang tìm cá trong 7 ngày qua, ghép với Kho cá của anh trước, rồi tới bài người khác đang bán trong 14 ngày qua. So loài, size và khu vực; điều chưa chắc nằm ở dòng Cần kiểm lại. **Khớp tốt** là hàng trong kho, hoặc bài bán cùng khu vực chỉ còn tối đa một điều phải hỏi. Mỗi kèo có tin nhắn soạn sẵn để anh chép và tự gửi, app không tự nhắn ai. Kèo khớp tốt mới làm chuông hiện số một lần, trừ lần chạy đầu. Trạng thái lưu ở `data/leads.sqlite`, không đồng bộ.
 - **Có người tìm mua:** cho hàng anh bán, ví dụ `hồng mi`. **Có người rao bán:** cho món anh cần mua, ví dụ `dàn hồ 2 tầng, dàn hồ 3 tầng`. Dấu phẩy ngăn các lựa chọn, khớp một là báo.
 - Hiểu có dấu và không dấu, giàn / dàn / kệ, bể / hồ, `2-3 tầng`, gõ thiếu chữ như `2 tần`, và tên gọi khác của một số dòng cá (hồng mi = fila = hmbd). Phần Nhận cả liệt kê các tên được thêm.
 - Ô tìm ở tab **Dữ liệu** cũng hiểu dấu phẩy, tên gọi khác và chữ sai như dưới đây.
 - Nhận cả từ khóa lẫn bài viết sai chính tả: lẫn âm (hồng my, dàng hồ, tủ xắt), thiếu dấu, viết dính (hồngmi), sai tên nước ngoài (karishna, filla). Mỗi từ khóa chỉ cho sai một chữ, để hồ kính không thành hồ mình.
 - Nguồn là bài và bình luận nhóm Facebook lúc quét, bản đồng bộ từ máy khác và tín hiệu trong Khách tiềm năng. Bài bị bộ lọc Giá cá hoặc Nhu cầu bỏ qua vẫn được nghe. Muốn nghe liên tục cần bật **Thu thập định kỳ** và mở app.
+- Mở tab là thấy **Món đang theo dõi**: bài khớp xếp thành từng cụm theo món, tin mới lên đầu. Bấm tên món để chỉ xem món đó. **Thêm món** mở ô tìm và nút Báo chuông món này.
 - **Mọi bài**: để trống ô tìm thì hiện hết bài đã lưu, mới nhất trước. Gõ tên món là lọc ngay, chọn thêm Có người tìm mua hoặc Có người rao bán nếu cần. Chỉ món đã bấm **Báo chuông món này** mới làm chuông hiện số.
 - Bấm **Trong 30 phút**, **Trong 1 giờ**, **Trong 3 giờ**, **Trong 24 giờ** hoặc **Cũ hơn** để chỉ xem bài trong khoảng đó, bấm lần nữa để bỏ lọc. Chỉ dòng thời gian của mỗi bài có màu.
 - Hiểu cách viết trong nhóm cá: “cần +” là mua, “cần -” và “em -4 con” là bán.
-- Mở tab Thông báo khi có tin mới thì app hiện luôn các tin đó và số đỏ tự mất. Tin mới vẫn giữ chấm đỏ cho tới lần mở tab sau.
+- Mở tab Thông báo khi có tin mới thì các tin đó nằm đầu mỗi cụm và số đỏ tự mất. Tin mới vẫn giữ chấm đỏ cho tới lần mở tab sau.
 - Khi thêm hoặc sửa một mục, tin cũ khớp được liệt kê nhưng không tính vào số trên chuông. Bài đăng lại y nguyên chỉ báo một lần cho mỗi mục.
 - Ý mua / bán được đoán bằng luật từ ngữ, có thể sai với câu mơ hồ. Facebook không cho biết ngày đăng nên bài cũ lần đầu quét tới vẫn báo là mới.
 - Dữ liệu nằm riêng trong `data/listener.sqlite`, không đồng bộ giữa các máy.
@@ -122,6 +135,8 @@ Tab **Thông báo** (hình chuông) báo khi có tin khớp món anh đang theo 
 Tab **Fanpage** soạn hoặc tự gửi câu trả lời cho tin nhắn và bình luận của Page, theo bảng hàng anh nhập. Xem [docs/FANPAGE.md](docs/FANPAGE.md) để kết nối, chạy thử và đổi Page.
 
 ## Phân loại thị trường
+
+**Dữ liệu** có hàng nút đầu tiên để tách loại tin: **Tin rao bán** (bán, thanh lý, cho tặng, trao đổi, dịch vụ), **Cần mua**, **Hỏi đáp**, **Chuyện trò** và **Chưa rõ** (bài không có chữ hoặc máy chưa đủ chắc). Xếp sai thì bấm nhãn ngay dưới bài và chọn lại; nhãn sửa tay luôn được giữ. Bộ phân loại học từ bài thật, chạy trên máy, không gửi dữ liệu đi đâu. Cách dạy lại nằm ở [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md#loại-tin-v30).
 
 Xem [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md): kiến trúc, taxonomy, quy tắc, thư viện, lưu kết quả, API, hướng dẫn duyệt nhãn và lộ trình huấn luyện. Tab Bài viết / Thu thập có nhóm sản phẩm, mục đích và sửa nhãn; Tổng quan có thống kê theo nhóm. Chọn Tất cả để lưu đầy đủ trước khi lọc. AI là lựa chọn chủ động từng bài.
 
@@ -184,6 +199,7 @@ Mở **Dựng video** trong AquaIntel.app. Bản web 8766 không dựng được
 - **Khung hình:** 9:16, 1:1 hoặc 16:9; cắt đầy khung hoặc giữ nguyên hình trên nền mờ. Khung 9:16 chừa chỗ cho nút của TikTok / Reels.
 - **Màu:** lưu riêng từng clip. Tám mẫu có ảnh xem trước từ chính clip, thanh Độ mạnh, chỉnh riêng đỏ / cam của cá, nền nước (đen ↔ xanh sâu), xanh của cây, và phần Chỉnh sâu. Tự cân bằng nước đo cả clip một lần nên màu không nhấp nháy. So sánh trước / sau chỉ hiện khi xem, không vào file xuất. Clip mới mặc định dùng mẫu Điện ảnh. Dự án cũ đã chỉnh màu được chuyển sang mẫu Cá rực.
 - **Chữ:** tên cá gợi ý từ sổ Nhập / Bán và bài đã thu; giá do người bán tự nhập. Có ba kiểu chữ và logo.
+- **Watermark:** dấu Thu Thủy bật sẵn ở góc phải, đối diện khung chữ; tắt trong tab Chữ. Đổi hình thì thay `macos/watermark.png` rồi chạy `macos/build.sh`.
 - **Âm thanh:** nhạc nền tự lặp và nhỏ dần ở cuối.
 - **Xuất MP4:** H.264, cạnh ngắn 1080, 30 hình/giây. Video HDR được chuyển về SDR. Hủy giữa chừng không để lại file; không ghi đè được lên file gốc.
 

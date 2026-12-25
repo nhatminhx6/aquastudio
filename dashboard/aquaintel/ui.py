@@ -24,9 +24,12 @@ from .fanpage import Fanpage
 from .listener import Watcher, listener, offer, unread
 from .storage import erase_posts, storage
 from .video import MAX_BODY, video
-from .native import EmbeddedJob
+from .native import EmbeddedJob, group_names
 from . import sync as dbsync
 from .prices import quotes, written
+from .fishprices import fish_quotes
+from . import leads
+from .seek import seek
 from .classification import ClassificationStore, CATEGORIES, INTENTS, content_key, offer_category, market_categories
 
 HOST = '127.0.0.1'
@@ -278,10 +281,12 @@ def classify_rows(rows):
         # Extract prices from all-mode scans once a fish entity is recognized.
         # Keep original seller units and evidence; do not turn equipment prices into fish prices.
         original=row.get('offers') or []
-        fish_names=[e['evidence'] for e in label.get('entities',[]) if e['category']=='fish' and e.get('evidence') and e.get('method')=='rule']
-        extra=quotes(row,','.join(fish_names),True) if fish_names else []
-        offers={}
-        for offer in original+extra:
+        extra=fish_quotes(row) if 'fish' in label.get('categories',[]) else []
+        read={(o['Nguồn'],o['Dòng ghi giá']) for o in extra}
+        # The same line filtered during a scan has no lot size, so the fuller reading replaces it.
+        original=[o for o in original if not ((o.get('Ghi chú') or '').startswith('Tự lọc') and (o.get('Nguồn'),o.get('Dòng ghi giá')) in read)]
+        offers={(o['Nguồn'],o['Dòng ghi giá'],o['Giá gốc'],o['Dòng'],o['Số lượng'],o['Size']):dict(o,category='fish') for o in extra}
+        for offer in original:
             item=dict(offer)
             item['category']=offer_category(item)
             if item['category']=='fish' and 'fish' not in label.get('categories',[]):
@@ -311,6 +316,27 @@ def bury(ids):
     tmp.replace(path)
 
 
+FAVORITES = threading.Lock()
+
+
+def favorites():
+    path = BASE.parent / 'favorites.json'
+    return json.loads(path.read_text()) if path.exists() else []
+
+
+def set_favorite(pid, on):
+    """Remember starred posts by ID, newest last."""
+    if not isinstance(pid, str) or not 0 < len(pid) <= 200 or type(on) is not bool:
+        raise ValueError('Bài yêu thích không hợp lệ.')
+    with FAVORITES:
+        ids = [i for i in favorites() if i != pid] + [pid] * on
+        path = BASE.parent / 'favorites.json'
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(ids))
+        tmp.replace(path)
+    return ids
+
+
 def heard_rows():
     """Everything the bell can listen to: Facebook posts and radar leads."""
     rows = aggregate_rows()
@@ -325,6 +351,29 @@ def heard_stamp():
     path = BASE.parent/'radar.sqlite'
     return ([(k, (f/'posts.json').stat().st_mtime_ns) for k, f in archives().items()],
             dbsync.remote_index(BASE.parent)[0], path.stat().st_mtime_ns if path.is_file() else 0)
+
+
+def known_groups(job):
+    """Groups to read again: those of the schedule, else those with saved posts, latest first."""
+    plan = (getattr(job, 'rec', None) or {}).get('schedule') or {}
+    if plan.get('groups'):
+        return plan['groups']
+    latest = {}
+    for path in BASE.glob('*/*/*/posts.json'):
+        slug = path.parent.parent.name
+        latest[slug] = max(latest.get(slug, 0), path.stat().st_mtime)
+    return sorted(latest, key=latest.get, reverse=True)[:10]
+
+
+def find_deals():
+    book = BASE.parent/'cashbook.sqlite'
+    products = stock(book, {'action':'list'})['products'] if book.is_file() else []
+    return leads.deals(heard_rows(), products)
+
+
+def deal_stamp():
+    book = BASE.parent/'cashbook.sqlite'
+    return heard_stamp(), book.stat().st_mtime_ns if book.is_file() else 0
 
 
 def hear(rows):
@@ -448,7 +497,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply((Path(__file__).with_name('icons') / self.path[1:]).read_bytes(),
                               ICON_ASSETS[self.path])
         job = self.server.job
-        if self.path in ('/sync.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/storage.js','/storage.css'):
+        if self.path in ('/sync.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/deals.js','/seek.js','/storage.js','/storage.css'):
             mime = 'text/javascript' if self.path.endswith('.js') else 'text/css'
             return self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), mime+'; charset=utf-8')
         if self.path == '/archives':
@@ -475,8 +524,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/state':
             state=job.state()
             state['rows']=classify_rows(state['rows'])
-            return self.reply(dict(state, embedded=bool(self.server.secret),syncStamp=dbsync.stamp(BASE.parent),
-                                   unread=unread(BASE.parent/'listener.sqlite')))
+            return self.reply(dict(state, embedded=bool(self.server.secret),groupNames=group_names(BASE.parent),favorites=favorites(),syncStamp=dbsync.stamp(BASE.parent),
+                                   unread=unread(BASE.parent/'listener.sqlite'), deals=leads.unread(BASE.parent/'leads.sqlite')))
         if self.path in ('/posts.csv','/posts.json') and job.output and not job.proc:
             file = job.output / self.path[1:]
             if file.is_file():
@@ -513,6 +562,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu không hợp lệ.')
                 return self.reply(listener(BASE.parent/'listener.sqlite',body,heard_rows))
+            if self.path == '/deals':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(leads.handle(BASE.parent/'leads.sqlite',body,find_deals))
+            if self.path == '/seek':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                if body.get('action') == 'scan':
+                    if not self.server.secret:
+                        raise ValueError('Mở AquaIntel.app để quét Facebook.')
+                    job.sweep(body.get('urls'),body.get('days'))
+                    return self.reply(dict(ok=True))
+                return self.reply(dict(seek(BASE.parent/'seek.sqlite',body,aggregate_rows),groups=known_groups(job)))
             if self.path == '/storage':
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu không hợp lệ.')
@@ -549,6 +611,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif action=='save': label=store.save(row,body['classification'])
                 else: raise ValueError('Hành động không hợp lệ.')
                 return self.reply(label)
+            if self.path == '/favorite':
+                return self.reply(dict(favorites=set_favorite(body['id'], body['on'])))
             if self.path == '/exclude':
                 erase_posts(BASE.parent, job, body['ids'])
                 return self.reply({'ok': True})
@@ -581,6 +645,7 @@ if __name__ == '__main__':
             server.job.on_rows = hear
             watcher = Watcher(BASE.parent/'listener.sqlite', heard_stamp, heard_rows)
             threading.Thread(target=watcher.loop,daemon=True).start()
+            threading.Thread(target=leads.DealWatcher(BASE.parent/'leads.sqlite', deal_stamp, find_deals).loop,daemon=True).start()
             server.fanpage = Fanpage(BASE.parent/'fanpage.sqlite')
             threading.Thread(target=server.fanpage.loop,daemon=True).start()
         print(f'AquaIntel  http://127.0.0.1:{server.server_port}', flush=True)

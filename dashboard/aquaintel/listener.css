@@ -1,35 +1,42 @@
 nav a[href='#listener']{position:relative;white-space:nowrap}
 nav .bell-count{position:absolute;left:23px;top:3px;min-width:18px;padding:0 5px;border-radius:10px;background:#e2533f;color:white;font-size:11px;line-height:18px;text-align:center;letter-spacing:0}
 #listener h2{margin:0}
-#listener .bell-kinds,#listener .bell-add,#listener .bell-tools,#listener .bell-ideas{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#listener .bell-kinds{margin:14px 0 10px}
-#listener .bell-kinds button{padding:9px 14px;font-size:13px}
-#listener .bell-kinds button[aria-pressed=true]{background:var(--wash);border-color:#139789;color:#00685f;font-weight:700}
+#listener .bell-kinds,#listener .bell-add,#listener .bell-tools,#listener .bell-ideas,#seek .bell-kinds{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#listener .bell-kinds,#seek .bell-kinds{margin:14px 0 10px}
+#listener .bell-kinds button,#seek .bell-kinds button{padding:9px 14px;font-size:13px}
+#listener .bell-kinds button[aria-pressed=true],#seek .bell-kinds button[aria-pressed=true]{background:var(--wash);border-color:#139789;color:#00685f;font-weight:700}
 #listener .bell-add{margin-bottom:8px}
 #listener .bell-add input{flex:1 1 240px;width:auto;margin:0}
 #listener .bell-add button{height:40px;padding:0 18px}
 #listener .bell-ideas{margin-top:12px;font-size:13px}
 #listener .bell-ideas button,#listener .bell-tools button,#listener .bell-rule button,#listener .bell-item button{font-size:13px;padding:7px 11px}
-#listener .bell-error,#listener #bellDone{margin:12px 0 0;padding:10px 12px;border-radius:9px;background:var(--wash);color:#085e58}
-#listener .bell-error{background:#fff4f2;color:#a53127}
-#listener :is(.bell-error,#bellDone):empty{display:none}
+#listener .bell-error,#listener #bellDone,#seek .bell-error{margin:12px 0 0;padding:10px 12px;border-radius:9px;background:var(--wash);color:#085e58}
+#listener .bell-error,#seek .bell-error{background:#fff4f2;color:#a53127}
+#listener :is(.bell-error,#bellDone):empty,#seek .bell-error:empty{display:none}
 #listener .bell-rule{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
 #listener .bell-rule:first-child{margin-top:16px}
 #listener .bell-rule>div{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
 #listener .bell-rule small{display:block}
 #listener .bell-rule.off>div{opacity:.55}
-#listener .bell-tag{display:inline-block;margin-right:8px;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#e0f4eb;color:#066644}
-#listener .bell-tag.sell{background:#e9f2f6;color:#345668}
+#listener .bell-tag,#seek .bell-tag{display:inline-block;margin-right:8px;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#e0f4eb;color:#066644}
+#listener .bell-tag.sell,#seek .bell-tag.sell{background:#e9f2f6;color:#345668}
 #listener .bell-source{margin-top:14px;padding:11px 13px;border-radius:10px;background:#f5f8fa;font-size:13px;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
 #listener .bell-source.warn{background:#fff6e5;color:#6b4700}
 #listener .bell-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#listener #bellPick{margin:14px 0 6px}
+#listener #bellPick:empty{display:none}
+#listener #bellManage{margin-top:12px}
+#listener .bell-group{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:14px}
+#listener .bell-group:first-child{margin-top:0}
+#listener .bell-group h3{margin:0;font-size:18px}
+#listener #bellRows>button{justify-self:start}
 #listener .bell-tools select{width:auto;max-width:240px;margin:0}
 #listener .bell-tools button{height:40px}
 #bellRows{display:grid;gap:10px;margin-top:16px}
 #listener .bell-item{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px}
 #listener .bell-item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #listener .bell-item .bell-line{font-size:15px;font-weight:600}
-#listener .bell-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#listener .bell-foot,#seek .bell-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #listener .bell-dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#e2533f}
 #listener summary{cursor:pointer;font-size:13px;color:var(--muted)}
 #listener .bell-empty{text-align:center;padding:32px 12px;color:var(--muted)}
@@ -37,9 +44,9 @@ nav .bell-count{position:absolute;left:23px;top:3px;min-width:18px;padding:0 5px
 #listener .when-box{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
 #listener .when-box b{font-size:18px;line-height:1.3}
 #listener .when-box small{font-size:13px}
-#listener .bell-head .bell-kinds{margin:0}
+#listener .bell-head .bell-kinds,#seek .bell-head .bell-kinds{margin:0}
 #listener [hidden]{display:none!important}
-#listener .bell-age{margin-right:10px;font-size:13px;font-weight:700;color:var(--heat,var(--muted))}
+#listener .bell-age,#seek .bell-age{margin-right:10px;font-size:13px;font-weight:700;color:var(--heat,var(--muted))}
 #listener .bell-heat{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 #listener .bell-heat button{padding:7px 12px;font-size:13px;font-weight:600}
 #listener .bell-heat button::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--heat,#b4c1c9)}
@@ -49,3 +56,40 @@ nav .bell-count{position:absolute;left:23px;top:3px;min-width:18px;padding:0 5px
 #listener .h180{--heat:#86701f}
 #listener .h1440{--heat:#3d7d6c}
 #listener #bellMore{display:block;margin:14px auto 0}
+#leadRows,#dealBoard details>div{display:grid;gap:12px;margin-top:14px}
+#dealBoard details{margin-top:18px}
+#listener .deal{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px}
+#listener .deal h3{margin:0;font-size:18px;overflow-wrap:anywhere}
+#listener .deal p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#listener .deal-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#listener .deal-top .bell-tag{margin:0}
+#listener .bell-tag.maybe,#seek .bell-tag.maybe{background:#fff6e5;color:#6b4700}
+#listener .deal-quote{color:var(--muted);font-size:14px}
+#listener .deal ul{list-style:none;margin:0;padding:0}
+#listener .deal li{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:4px}
+#listener .deal li b{margin-right:8px}
+#listener .deal li small{overflow-wrap:anywhere}
+#listener .deal textarea{width:100%;margin:0;min-height:64px;resize:vertical;font:inherit}
+#listener .deal button{font-size:13px;padding:8px 12px}
+#seekForm{display:grid;grid-template-columns:minmax(220px,1fr) 130px 160px auto auto auto;gap:12px;align-items:end;margin-top:14px}
+#seekForm input,#seekForm select{margin-bottom:0}
+#seek .bell-kinds:empty{display:none}
+#seek .seek-scan{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#seek .seek-scan small{display:block;margin-top:4px}
+#seek section>details{margin-top:14px}
+#seekRows,#seekDone>div{display:grid;gap:12px;margin-top:14px}
+#seek .deal{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px}
+#seek .deal p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#seek .deal b{font-size:18px}
+#seek .deal-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#seek .bell-tag{margin:0}
+#seek .bell-tag.maybe{background:#fff6e5;color:#6b4700}
+#seek .deal button{font-size:13px;padding:8px 12px}
+@media(max-width:900px){#seekForm{grid-template-columns:1fr 1fr}#seekForm .seek-words{grid-column:1/-1}}
+#listener :is(.bell-item,.deal){position:relative}
+#listener :is(.bell-item,.deal)>div:first-child{padding-right:40px}
+#listener :is(.bell-item,.deal) .favorite{position:absolute;top:10px;right:10px;border:0;background:none;padding:6px;color:#7b919e;border-radius:8px}
+#listener :is(.bell-item,.deal) .favorite:hover:not(:disabled){color:#c93a55;background:#fdecef}
+#listener :is(.bell-item,.deal) .favorite[aria-pressed=true]{color:#c93a55}
+#listener .favorite .heart{width:21px;height:21px}
+#listener .bell-tag:is(.question,.talk){background:#f0f2f4;color:#596a73}

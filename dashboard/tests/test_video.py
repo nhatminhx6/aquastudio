@@ -17,7 +17,7 @@ LOOK=dict(auto=.9,light=0,contrast=-.2,highlights=0,shadows=0,warmth=0,vivid=.3,
 CLIP=dict(path='/Users/demo/cá.mov',start=0,end=2.5,speed=1,muted=False,look=LOOK)
 DATA=dict(ratio='9:16',fit='fill',clips=[CLIP],
           caption=dict(name='Fila',size='4 cm',price='120k',contact='',style='card',position='bottom',logo=''),
-          music=dict(path='',volume=.5),volume=1)
+          music=dict(path='',volume=.5),volume=1,watermark=True)
 
 
 class TestVideo(TestCase):
@@ -37,7 +37,7 @@ class TestVideo(TestCase):
                 video(self.path,dict(action=action,id=key,name='Đổi',data=DATA))
 
     def test_rejects_bad_settings(self):
-        for part,change in [(None,dict(ratio='4:3')),(None,dict(volume=2)),(None,dict(volume=True)),('look',dict(auto=-1)),
+        for part,change in [(None,dict(ratio='4:3')),(None,dict(volume=2)),(None,dict(volume=True)),(None,dict(watermark=1)),('look',dict(auto=-1)),
                             ('look',dict(light=float('nan'))),('caption',dict(name='x'*61)),('caption',dict(logo='logo.png')),
                             ('clip',dict(end=0)),('clip',dict(speed=9)),('clip',dict(path='../x')),('clip',dict(muted=1))]:
             data=deepcopy(DATA)

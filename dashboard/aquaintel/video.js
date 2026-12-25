@@ -17,7 +17,7 @@
  }
  const presetNames={none:'Màu gốc',natural:'Tự nhiên',vibrant:'Cá rực',black:'Nền đen',planted:'Thủy sinh',marine:'Biển xanh',cinema:'Điện ảnh',bright:'Trong sáng'}
  const fresh=()=>({id:null,name:'Video mới',data:{ratio:'9:16',fit:'fill',clips:[],
-  caption:{name:'',size:'',price:'',contact:'',style:'card',position:'bottom',logo:''},music:{path:'',volume:.5},volume:1}})
+  caption:{name:'',size:'',price:'',contact:'',style:'card',position:'bottom',logo:''},music:{path:'',volume:.5},volume:1,watermark:true}})
  let projects=[],project=fresh(),info=new Map(),chosen=0,ready=false,exporting=false
  let saveTimer,loadTimer,saving=Promise.resolve(),dirty=false,removeTimer,compare=false,thumbs=new Map()
 
@@ -44,6 +44,7 @@
    for(const clip of item.data.clips)clip.look??={...look}
    delete item.data.look
   }
+  item.data.watermark??=true
   return item
  }
  async function api(body){
@@ -220,6 +221,7 @@
   document.querySelectorAll('[data-video-look]').forEach(i=>{const v=look[i.dataset.videoLook];i.value=v;i.previousElementSibling.textContent=Math.round(v*100)})
   document.querySelectorAll('[data-video-caption]').forEach(i=>{if(i.value!==data.caption[i.dataset.videoCaption])i.value=data.caption[i.dataset.videoCaption]})
   e('videoFit').value=data.fit
+  e('videoWatermark').checked=data.watermark
   e('videoLogoName').textContent=data.caption.logo?base(data.caption.logo):'Chưa chọn'
   e('videoLogoClear').hidden=!data.caption.logo
   e('videoMusicName').textContent=data.music.path?base(data.music.path):'Chưa chọn'
@@ -363,6 +365,7 @@
   preview(undefined,0)
  }
  document.querySelectorAll('[data-video-caption]').forEach(i=>i.oninput=()=>{project.data.caption[i.dataset.videoCaption]=i.value;changed()})
+ e('videoWatermark').onchange=()=>{project.data.watermark=e('videoWatermark').checked;changed()}
  e('videoLogo').onclick=()=>file('image',path=>{project.data.caption.logo=path})
  e('videoLogoClear').onclick=()=>{project.data.caption.logo='';controls();changed()}
  e('videoMusic').onclick=()=>file('audio',path=>{project.data.music.path=path})

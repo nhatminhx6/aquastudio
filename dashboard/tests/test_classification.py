@@ -8,7 +8,6 @@ from aquaintel.ui import classify_rows
 class ClassificationTest(TestCase):
     def test_examples(self):
         for text,cat in [
-            ('Cao 50 ngan 50 sâu 25 e vừa bán vừa tặng giá 450k','tanks'),
             ('Cần đổi lọc bio sang đèn s3 hoặc bán luôn','equipment'),
             ('Ranchu tini -oranda 3k.Shipp code','fish'),
             ('Cần bay - bình C02 nhôm 1.5','equipment'),
@@ -91,3 +90,69 @@ class ClassificationTest(TestCase):
             self.assertIn('fish',rows[0]['classification']['categories'])
             self.assertEqual([r['id'] for r in rows if 'fish' in r['market_categories']],['2'])
             self.assertEqual(rows[2]['market_categories'],['materials'])
+
+    def assertGoods(self, cases):
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(set(classify({'text': text})['categories']), set(expected.split()))
+
+    def test_a_mentioned_tank_is_not_a_tank_for_sale(self):
+        # Shortened from real posts that used to land in the tank tab.
+        self.assertGoods([
+            ('Dư đèn ufo zetlight max như hình cần bay 96W luôn chân inox', 'equipment'),
+            ('- Đèn ufo zetlight f8 max. Chân A, thanh nối dài chân, chắn sáng', 'equipment'),
+            ('Chân treo đèn inox - loại đẹp nâng hạ treo cao 2m thanh ngang 60cm', 'equipment'),
+            ('Đường chiến lược Đèn week aqua V450 kèm chân nhôm treo 630k', 'equipment'),
+            ('Tìm lọc đầu tàu cho hồ 644 ai có mik ib', 'equipment'),
+            ('Tìm mua nắp đậy hồ cá 1m x 40 TPHCM', 'equipment'),
+            ('cần tìm bom atman hồ 533 hàng tly', 'equipment'),
+            ('Lũa kim sa tùng nguyên khối hợp bể 1m2', 'materials'),
+            ('Mô hình tàu đắm trang trí hồ cá', 'materials'),
+            ('Methylene Blue Sát Khuẩn Hồ Cá – Diệt Nấm', 'consumables'),
+            ('ỐC NERITA RUỘT VÀNG là điểm nhấn tuyệt đẹp cho mọi hồ thủy sinh', 'invertebrates'),
+            ('Chốt Cá lau kiếng về dọn bể cá a/e ơi', 'fish'),
+            ('Dứa thuỷ sinh. Bổ sung Tết cho hồ đẹp xinh các bác ơi', 'plants'),
+            # Sizes alone fit driftwood and stones as well as tanks.
+            ('Cao 50 ngan 50 sâu 25 e vừa bán vừa tặng giá 450k', 'unknown'),
+            ('Lắp đặt tại Hồ Chí Minh', 'unknown'),
+        ])
+
+    def test_tanks_for_sale_in_sellers_shorthand(self):
+        self.assertGoods([
+            ('Tìm hồ 50cm bả keo', 'tanks'),
+            ('Kiếm hồ 633 để pass hồ 433 + chân hồ 431', 'tanks'),
+            ('Thanh lý hồ ko .1205060 giá 650k', 'tanks'),
+            ('1606080 12 li . Giá 2tr5', 'tanks'),
+            ('60,40,40 - 80,40,40 1 mặt siêu trong 8li mvt giấu keo', 'tanks'),
+            ('Cần tly bộ 844 kV bình Tân', 'tanks'),
+            ('844 8li lọc bơm 400k', 'tanks equipment'),
+            ('Chân kệ hồ cá em nhận làm theo mọi mẫu', 'tanks'),
+            ('Chân sắt 1: 120x50x63 450k', 'tanks'),
+            ('Pass bể cá dĩa 1m2', 'tanks'),
+            ('Thanh lý bộ hồ 3 cái luôn máy bơm lọc. Không đèn. Kích thước 1mx50x50', 'tanks equipment'),
+        ])
+
+    def test_accents_tell_homonyms_apart(self):
+        self.assertGoods([
+            ('Mẫu nào cũng đẹp mời anh em lựa', 'unknown'),
+            ('Món này tự vận chuyển nha', 'unknown'),
+            ('Q6 Bình Tiên, bấm vào ảnh xem thông tin', 'unknown'),
+            ('Cám ơn quý khách đã ủng hộ shop', 'unknown'),
+            ('Cả bộ lúa bèo', 'unknown'),
+            ('Saigon. Tân Bình. Bàu Cát', 'unknown'),
+            ('I am Optimus Prime', 'unknown'),
+            ('Có 2 bé bụng lửa mái ở Hà Nội', 'fish'),
+            ('củ sừng size 40cm:800 K hồng Vĩ size 37cm 400 K', 'fish'),
+            ('Em còn 15kg sạn như hình', 'materials'),
+            ('cần trừ đèn 2 hàng bóng Aqua M10, thích hợp cho bối, huyết, két', 'equipment'),
+            ('Đèn lon 100W - Tăng màu cá vàng cá chép', 'equipment'),
+            ('1 Bụi Helena Gân Bò', 'plants'),
+            ('Tôi có l.ọ.c thùng cần bay', 'equipment'),
+        ])
+
+    def test_combo_keeps_every_product(self):
+        self.assertGoods([
+            ('PASS TRỌN BỘ HỒ CÁ LA HÁN (HỒ + LỌC + ĐÈN + CÁ)', 'tanks equipment fish'),
+            ('Hồ 533 8 li + Lọc XBL 300 + đèn S3 plus Giá 300k', 'tanks equipment'),
+            ('hồ cub50 150\n2 em tambra size 8 9 300', 'tanks fish'),
+        ])

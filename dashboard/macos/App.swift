@@ -319,6 +319,8 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             // The account changed meanwhile. The new page reads these posts again.
             if web !== source {return}
             guard let state=result as? Object else {throw URLError(.cannotParseResponse)}
+            // Rows only come from the group's own feed, so the title is that group's name.
+            if state["rows"] != nil, let title=source.title {reply["title"]=title}
             if let msg=state["error"] as? String {
                 reply["done"]=true;reply["message"]=msg
             } else if state["login"] as? Bool == true {

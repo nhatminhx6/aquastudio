@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from .classification import TAXONOMY
+from .classification.purpose import read
 from .prices import PRICE, fold, sign
 from .spelling import typo
 
@@ -22,7 +23,7 @@ WORDS = {'giàn': 'dàn', 'gian': 'dan', 'kệ': 'dàn', 'ke': 'dan', 'bể': 'h
          'hai': '2', 'ba': '3', 'bốn': '4', 'bon': '4',
          'tần': 'tầng'}
 # Bump when matching improves, so posts it newly finds in old data do not light the bell.
-MATCHING = 2
+MATCHING = 3
 
 CLOSED = re.compile(r'\b(?:da (?:chot|ban|bay|mua|co chu|tim duoc|du)|het hang|khong (?:can )?mua|ngung ban)\b')
 # Sellers also write "ai cần mua ib" and "tìm chủ mới".
@@ -31,7 +32,7 @@ BUY = re.compile(r'\b(?:(?:can|tim|muon|xin|thu|hoi|dang can) mua|(?:can|dang|mu
                  r'(?:ai|nao) (?:con |dang )?(?:ban|du|de lai)|can \d+|'
                  r'(?:ai|nao)(?: \w+){0,4}? (?:pass|nhuong|thanh ly|chia(?! se)|co(?! (?:hung|dieu kien|duyen|ib|kinh nghiem)))|'
                  r'(?:cho|shop) nao ban|mua o dau|o dau ban|chia lai cho)\b')
-SELL = re.compile(r'\b(?:can (?:ban|ra|tru|nhuong|pass|bay|sang)|tha(?:nh|hn|n|h) l[iy]|tly|tli|tl (?=(?:bo|ho|be|dan|gian|ca|loc|den|may)\b)|pass|xa (?:hang|dan|ho|kho)|nhuong lai|sang lai|'
+SELL = re.compile(r'\b(?:can (?:ban|ra|tru|nhuong|pass|bay|sang)|tha(?:nh|hn|n|h) l[iy]|thy l\w+|tly|tli|tl (?=(?:bo|ho|be|dan|gian|ca|loc|den|may)\b)|pass|xa (?:hang|dan|ho|kho)|nhuong lai|sang lai|'
                   r'ban (?:nhanh|re|gap|lai|luon|si|le|ca|ho|dan)|co san|san hang|hang moi|moi ve|gia ban|don ho|bao ship)\b')
 # One-word signals collide once accents are dropped (tìm/tím/tim, bán/bạn).
 WANT = r'\btìm\b|(?<!cá )\bkiếm\b|\bcần\b(?! (?:bán|ra|trừ|nhượng|pass|bay|sang|tặng|thanh|xả|dọn|giao|gl|thơ|lưu|biết|hỏi|tư|để|phải|giúp|cù|giảm))'
@@ -203,6 +204,15 @@ def purpose(text):
     return None
 
 
+SIDES = {'offer': 'sell', 'want': 'buy', 'question': 'question', 'talk': 'talk'}
+
+
+def stance(row, text, comment=None):
+    """What a whole post is for, as learned from labelled posts. Comments and doubtful posts go by the rules."""
+    known = SIDES.get(read(text, row.get('source') or '')[0]) if comment is None else None
+    return known or purpose(text)
+
+
 def feed(rows, kind='any', words='', limit=200):
     """Newest posts first. No words means every post. Undated posts come last."""
     if kind not in KINDS:
@@ -215,9 +225,9 @@ def feed(rows, kind='any', words='', limit=200):
                 break  # Loose comments would bury the posts.
             if wanted:
                 line = match(text, kind, wanted)
-                if not line:
+                if not line or kind != 'any' and stance(row, text, comment) in ('question', 'talk'):
                     continue
-            elif kind != 'any' and purpose(text) != kind:
+            elif kind != 'any' and stance(row, text, comment) != kind:
                 continue
             else:
                 line = next((s.strip() for s in text.splitlines() if s.strip()), '')
@@ -225,12 +235,12 @@ def feed(rows, kind='any', words='', limit=200):
             digest = hashlib.sha256(plain.encode()).hexdigest()
             source = str(row['id']) if comment is None else f"{row['id']}/{digest if comment == 'text' else comment}"
             when = dates(row, None if comment is None else source.rsplit('/', 1)[1])
-            item = dict(id=source, line=line[:300], text=text[:1500], url=row.get('url') or '', comment=comment is not None, **when)
+            item = dict(id=source, post=starred(row['id']), line=line[:300], text=text[:1500], url=row.get('url') or '', comment=comment is not None, purpose=stance(row, text, comment), **when)
             key = plain if len(plain) >= 40 else source
             if key not in found or newest(item) > newest(found[key]):
                 found[key] = item
     items = sorted(found.values(), key=newest, reverse=True)
-    return dict(posts=[dict(item, purpose=purpose(item['text'])) for item in items[:limit]], total=len(items))
+    return dict(posts=items[:limit], total=len(items))
 
 
 def search(rows, words):
@@ -279,10 +289,15 @@ def dates(row, comment=None):
     return result
 
 
+def starred(pid):
+    """The ID to star. Radar leads are not in Dữ liệu, so they have none."""
+    return None if str(pid).startswith('radar/') else str(pid)
+
+
 def current_dates(alert, source, rows):
-    """Later scans can learn a date the alert did not have."""
+    """Later scans can learn a date the alert did not have. Also names the saved post it came from."""
     post, comment = (source, None) if source in rows else source.rsplit('/', 1) if '/' in source else (source, None)
-    live = dates(rows[post], comment) if post in rows else {}
+    live = dict(dates(rows[post], comment), post=starred(post)) if post in rows else {}
     if not live.get('published_at'):
         live.update({k: alert.get(k) for k in DATES[:2]})
     if not live.get('seen_at'):
@@ -307,7 +322,7 @@ def record(db, rules, rows, seen=0):
             ready = prepare(text)
             for rule, kind, wanted in rules:
                 line = match(text, kind, wanted, ready)
-                if not line:
+                if not line or kind != 'any' and stance(row, text, comment) in ('question', 'talk'):
                     continue
                 plain = ' '.join(fold(text).split())
                 content = hashlib.sha256(plain.encode()).hexdigest()
@@ -334,6 +349,17 @@ def offer(path, rows, seen=0):
         return record(db, active(db), rows, seen)
 
 
+def recheck(path):
+    """Drop alerts that the current matching no longer accepts, such as a sale once read as a request."""
+    with connect(path) as db:
+        rules = {i: (kind, phrases(words)) for i, kind, words in db.execute('SELECT id,kind,words FROM rules')}
+        for ident, rule, payload in db.execute('SELECT id,rule,payload FROM alerts WHERE payload IS NOT NULL').fetchall():
+            text = json.loads(payload)['text']
+            # Longer texts were cut when saved, so the match may lie in the missing part.
+            if rule in rules and len(text) < 1500 and not match(text, *rules[rule]):
+                db.execute('DELETE FROM alerts WHERE id=?', (ident,))
+
+
 class Watcher:
     """Pick up rows that did not come from the live scan: synced Macs and the radar."""
     def __init__(self, path, stamp, saved):
@@ -354,6 +380,7 @@ class Watcher:
             old = db.execute('PRAGMA user_version').fetchone()[0] < MATCHING
         offer(self.path, [row for key, row in fresh.items() if key not in self.checked], int(old))
         if old:
+            recheck(self.path)
             with connect(self.path) as db:
                 db.execute(f'PRAGMA user_version={MATCHING}')
         self.checked = set(fresh)

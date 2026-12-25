@@ -44,6 +44,21 @@ class StorageTest(unittest.TestCase):
     def ask(self, action, **body):
         return storage(self.root, self.job, dict(body, action=action), lambda: ui.classify_rows(ui.aggregate_rows()))
 
+    def test_favorites_survive_a_restart_and_reject_bad_input(self):
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.assertEqual(ui.favorites(), [])
+        ui.set_favorite('1', True)
+        ui.set_favorite('2', True)
+        ui.set_favorite('1', True)
+        self.assertEqual(ui.favorites(), ['2', '1'])
+        ui.set_favorite('2', False)
+        ui.set_favorite('9', False)
+        self.assertEqual(ui.favorites(), ['1'])
+        for pid, on in ((1, True), ('', True), ('1', 1), ('x'*201, True)):
+            with self.assertRaises(ValueError):
+                ui.set_favorite(pid, on)
+        self.assertEqual(ui.favorites(), ['1'])
+
     def drop(self, *parts, **more):
         rows = self.ask('check', parts=list(parts), **more)['rows']
         return self.ask('delete', parts=list(parts), rows=rows, **more)

@@ -2,11 +2,11 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const html=require('node:fs').readFileSync('aquaintel/ui.html','utf8')
 const code=html.split('<script>')[1].split('</script>')[0]
-test('thirteen navigation targets and unique controls',()=>{
+test('fourteen navigation targets and unique controls',()=>{
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])
  assert.equal(ids.length,new Set(ids).size)
  const links=[...html.split('<nav>')[1].split('</nav>')[0].matchAll(/href="#([^"]+)"/g)]
- assert.equal(links.length,13)
+ assert.equal(links.length,14)
  for(const [,target] of links)assert.ok(ids.includes(target))
  for(const [,id] of code.matchAll(/\bel\('([^']+)'\)/g))assert.ok(ids.includes(id),id)
  new Function(code)
@@ -37,12 +37,29 @@ test('data workspace uses selected archive instead of forcing the latest run',()
 test('Data is the entry screen and first nav item',()=>{
  const nav=html.split('<nav>')[1].split('</nav>')[0]
  assert.match(nav,/^<a href="#posts">/)
- const getPage=new Function('location',code.slice(code.indexOf('const titles='),code.indexOf('function matches('))+';return page()')
+ const getPage=new Function('location',code.slice(code.indexOf('const titles='),code.indexOf('function current('))+';return page()')
  assert.equal(getPage({hash:''}),'posts')
  assert.equal(getPage({hash:'#collect'}),'collect')
  assert.equal(getPage({hash:'#overview'}),'overview')
  assert.match(html,/value="30" selected/)
  assert.match(code,/k!==id&&\!\(k==='posts'&&posts\)/)
+})
+test('menu keeps daily pages on top and opens one group at a time',()=>{
+ const nav=html.split('<nav>')[1].split('</nav>')[0]
+ const [top,...groups]=nav.split('<div class="nav-group">')
+ const targets=part=>[...part.matchAll(/href="#([^"]+)"/g)].map(m=>m[1])
+ assert.deepEqual(targets(top),['posts','listener'])
+ assert.deepEqual(groups.map(targets),[['seek','radar','fanpage'],['overview','demand','prices'],['cash','stock','video'],['collect','dbSync','storage']])
+ const fakes=groups.map(()=>{
+  const button={setAttribute(k,v){this[k]=v}},links={hidden:true}
+  return {button,links,querySelector:q=>q==='button'?button:links}
+ })
+ const open=new Function('document',code.slice(code.indexOf('function openGroup('),code.indexOf("document.querySelectorAll('.nav-group>button')"))+';return openGroup')({querySelectorAll:()=>fakes})
+ open(fakes[2])
+ assert.deepEqual(fakes.map(g=>g.links.hidden),[true,true,false,true])
+ assert.equal(fakes[2].button['aria-expanded'],'true')
+ open(null)
+ assert.ok(fakes.every(g=>g.links.hidden&&g.button['aria-expanded']==='false'))
 })
 test('focus mode toggles its class and accessible state',()=>{
  const elements={dataFocus:{setAttribute(key,val){this[key]=val}},dataFocusLabel:{}}
@@ -74,12 +91,14 @@ test('category quick filters count every matching post once per category',()=>{
 test('recurring form restores groups and switches required fields',()=>{
  const fields={}
  const el=id=>fields[id]??={value:''}
- const {showPlan,planFields}=new Function('el','first','updateFilter',code.slice(code.indexOf('function planFields('),code.indexOf('async function sync'))+';return {showPlan,planFields}')(el,true,()=>{el('priceOptions').hidden=false})
+ const {showPlan,planFields}=new Function('el','first','updateFilter','showGroups',code.slice(code.indexOf('function planFields('),code.indexOf('async function sync'))+';return {showPlan,planFields}')(el,true,()=>{el('priceOptions').hidden=false},()=>{})
  showPlan({schedule:{groups:['abc','123'],minutes:45,enabled:false}})
  assert.equal(el('groupUrls').value,'https://www.facebook.com/groups/abc/\nhttps://www.facebook.com/groups/123/')
  assert.equal(el('minutes').value,45)
  assert.equal(el('url').disabled,true)
- assert.equal(el('groupUrls').required,true)
+ // A required field that is hidden would block the form without a word.
+ assert.ok(!el('groupUrls').required)
+ assert.equal(el('minutes').required,true)
  assert.equal(el('jobModes').hidden,false)
  el('hunt').checked=true
  planFields()
@@ -92,6 +111,26 @@ test('recurring form restores groups and switches required fields',()=>{
  assert.equal(el('url').disabled,false)
  assert.equal(el('groupUrls').disabled,true)
  assert.equal(el('jobModes').hidden,false)
+})
+
+test('groups are listed by name and links are checked when added',()=>{
+ const make=()=>({value:'',dataset:{},kids:[],setAttribute(){},append(...k){this.kids.push(...k)},replaceChildren(...k){this.kids=k},dispatchEvent(){}})
+ const fields={},el=id=>fields[id]??=make(),links=ids=>ids.map(i=>'https://www.facebook.com/groups/'+i+'/').join('\n')
+ const part=code.slice(code.indexOf('let groupNames='),code.indexOf('function planFields('))
+ const {showGroups,addGroups}=new Function('el','document','Event',part.replace('let groupNames={}',"let groupNames={a:'Hội cá'}")+';return {showGroups,addGroups}')(el,{createElement:make},class{})
+ const names=()=>el('seekGroupsList').kids.map(item=>item.kids[0].textContent)
+ el('seekGroups').value=links(['a','12'])
+ showGroups('seekGroups')
+ assert.deepEqual(names(),['Hội cá','Nhóm 12'])
+ el('seekGroupsAdd').value='https://m.facebook.com/groups/new?ref=share https://www.facebook.com/groups/A/'
+ addGroups('seekGroups')
+ assert.equal(el('seekGroups').value,links(['a','12','new']))
+ el('seekGroupsAdd').value='https://example.com/groups/x'
+ addGroups('seekGroups')
+ assert.equal(el('seekGroupsAdd').value,'https://example.com/groups/x')
+ assert.match(el('seekGroupsNote').textContent,/chưa đúng/)
+ el('seekGroupsList').kids[0].kids.at(-1).onclick()
+ assert.deepEqual(names(),['Nhóm 12','Nhóm new'])
 })
 
 test('sync controls and explicit client setup',async()=>{
@@ -166,4 +205,23 @@ test('the scan bar tells scanning, resting and idle apart',()=>{
  assert.deepEqual(scanStatus({active:true,rows:[1],options:{}}),{title:'Đang thu thập',text:'1 bài'})
  assert.match(scanStatus({active:false,rows:[],schedule:{...plan,next_at:1798000000}}).text,/^Quét lại lúc \d\d:\d\d$/)
  assert.equal(scanStatus({active:false,rows:[],schedule:{...plan,enabled:false}}),null)
+})
+test('a favourite is kept when saved and undone when the server refuses',async()=>{
+ const make=new Function('favorites','fetch','el','changePage','offsetPage','paintFavorites',code.slice(code.indexOf('async function toggleFavorite('),code.indexOf('function detail('))+';return toggleFavorite')
+ const summary={textContent:''},sent=[]
+ let ok=true
+ const kept=new Set(['1'])
+ const toggle=make(kept,async(url,o)=>{sent.push([url,JSON.parse(o.body)]);return {ok}},()=>summary,()=>{},0,()=>{})
+ await toggle({id:2})
+ assert.deepEqual([...kept],['1','2'])
+ await toggle({id:'1'})
+ assert.deepEqual([...kept],['2'])
+ assert.deepEqual(sent,[['/favorite',{id:'2',on:true}],['/favorite',{id:'1',on:false}]])
+ ok=false
+ await toggle({id:'3'})
+ assert.deepEqual([...kept],['2'])
+ assert.match(summary.textContent,/Không lưu được/)
+ let told=''
+ await toggle({id:'3'},()=>{},text=>{told=text})
+ assert.match(told,/Không lưu được/)
 })

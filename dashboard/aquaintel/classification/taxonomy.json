@@ -7,9 +7,20 @@
         "fila",
         "hmbd",
         "filamentosus",
+        "filla",
         "mi bong dem",
         "hong mi",
-        "filamentosa"
+        "filamentosa",
+        "mi dem",
+        "my dem",
+        "hong my",
+        "mi an",
+        "hong mi an",
+        "mi gold",
+        "my gold",
+        "migold",
+        "mi lem",
+        "bong dem"
       ],
       "Congo": [
         "congo",
@@ -43,12 +54,16 @@
       ],
       "Cá dĩa": [
         "ca dia",
-        "discus"
+        "discus",
+        "con dia",
+        "altum"
       ],
       "Cá bảy màu": [
         "bay mau",
         "guppy",
-        "endlers"
+        "endlers",
+        "7 mau",
+        "ca 7 mau"
       ],
       "Cá kiếm": [
         "ca kiem",
@@ -57,7 +72,9 @@
       "Cá mún": [
         "ca mun",
         "platy",
-        "molly"
+        "molly",
+        "moly",
+        "sanke"
       ],
       "Cá koi": [
         "ca koi",
@@ -65,23 +82,42 @@
       ],
       "Cá rồng": [
         "ca rong",
-        "arowana"
+        "arowana",
+        "ka rong",
+        "rong vang",
+        "rong tim",
+        "rong xanh",
+        "huyet long",
+        "kim long",
+        "be rong",
+        "boi"
       ],
       "Cá chuột": [
         "ca chuot",
         "corydoras",
         "chuot panda",
+        "chuot ma thien",
+        "chuot meo",
         "chuot cafe",
-        "cory"
+        "cory",
+        "chuot my"
       ],
       "Pleco": [
         "pleco",
         "ca ty ba",
         "ca lau kieng",
         "truc thang",
+        "lk beo",
+        "lk abino",
+        "lk albino",
+        "lau kinh da beo",
         "ancistrus",
         "hypancistrus",
-        "loricaria"
+        "loricaria",
+        "lau kinh",
+        "lau kieng",
+        "ty ba buom",
+        "ty ba"
       ],
       "Bống": [
         "bong mat tre",
@@ -101,7 +137,8 @@
       ],
       "Cá sặc": [
         "ca sac",
-        "gourami"
+        "gourami",
+        "sac gam"
       ],
       "Cá hổ": [
         "ca ho",
@@ -110,7 +147,11 @@
       "Channa": [
         "channa",
         "ca loc canh",
-        "ca loc"
+        "ca loc",
+        "loc bong",
+        "loc nu hoang",
+        "calocnuhoang",
+        "caloccanh"
       ],
       "Cá tứ vân": [
         "tu van",
@@ -122,7 +163,19 @@
       "Cá phượng hoàng": [
         "phuong hoang",
         "ramirezi",
-        "apistogramma"
+        "apistogramma",
+        "dark ram",
+        "darkram",
+        "darrk ram",
+        "blue ram",
+        "bluram",
+        "blueram",
+        "german ram",
+        "ph lam",
+        "ph ballon",
+        "gold ballon",
+        "bung lua",
+        "ph bung lua"
       ],
       "Otocinclus": [
         "otocinclus",
@@ -144,8 +197,13 @@
       "Krishna": [
         "krishna",
         "krisna",
+        "kri",
+        "kriss",
         "krish",
-        "krishna ssvn"
+        "krishna ssvn",
+        "kris",
+        "krinsna",
+        "karishna"
       ],
       "Asiatica": [
         "asiatica",
@@ -159,7 +217,9 @@
       "Tambra": [
         "tambra",
         "tambar",
-        "tambe"
+        "tambe",
+        "tamlf",
+        "tam lf"
       ],
       "Rohani": [
         "rohani"
@@ -173,7 +233,9 @@
       ],
       "Albino": [
         "tam abino",
-        "tam albino"
+        "tam albino",
+        "abino",
+        "albino"
       ],
       "Diamond": [
         "dai mun",
@@ -202,6 +264,133 @@
       ],
       "Cầu vồng Praecox": [
         "praecox"
+      ],
+      "Apsara / Ap lai": [
+        "apsara",
+        "apsa",
+        "ap lai",
+        "aplai",
+        "ap hoat",
+        "ap wild"
+      ],
+      "Phi tần": [
+        "phi tan",
+        "pt vang",
+        "pt bac"
+      ],
+      "Cá chép": [
+        "ca chep",
+        "chep phi tan"
+      ],
+      "La hán": [
+        "la han",
+        "gb f2",
+        "f2 gb",
+        "lhan"
+      ],
+      "Cá két": [
+        "ca ket",
+        "ket panda",
+        "ket hong dao",
+        "ket platium",
+        "ket bot",
+        "true parrot"
+      ],
+      "Ali": [
+        "ali thai",
+        "ali"
+      ],
+      "Cá trê": [
+        "tre cop",
+        "tre panda"
+      ],
+      "Cá cắt kéo": [
+        "cat keo"
+      ],
+      "Cá diếc": [
+        "diec anh dao",
+        "diec vay rong",
+        "diec vẩy rong",
+        "diec chu t",
+        "diec"
+      ],
+      "Mương hoa": [
+        "muong hoa"
+      ],
+      "Cichlid": [
+        "cichlid",
+        "festivum",
+        "festivus",
+        "severum",
+        "cuu sung",
+        "cu sung"
+      ],
+      "Cichlid lùn": [
+        "bima",
+        "bimac",
+        "cacatuoides",
+        "caca",
+        "borelli",
+        "adoketa",
+        "agassizi",
+        "agassizii",
+        "trifas",
+        "trifast",
+        "trifasciata",
+        "hongsloi",
+        "mac red",
+        "macmasteri",
+        "bita",
+        "bitaeniata",
+        "ado gabriel"
+      ],
+      "Tai tượng": [
+        "tai tuong"
+      ],
+      "Hồng vĩ": [
+        "hong vi",
+        "hong vy"
+      ],
+      "Cá sấu hỏa tiễn": [
+        "sau hoa tien",
+        "sau ab",
+        "sau den"
+      ],
+      "Mắt đèn": [
+        "mat den"
+      ],
+      "Cá nóc": [
+        "noc mini"
+      ],
+      "Hỏa liên đăng": [
+        "hoa lien dang",
+        "bao lien dang"
+      ],
+      "Thạch mỹ nhân": [
+        "thach my nhan"
+      ],
+      "Hoa anh đào": [
+        "hoa anh dao"
+      ],
+      "Cá hút đá": [
+        "gastromyzon"
+      ],
+      "Cá blenny": [
+        "blenny"
+      ],
+      "Hoàng tử châu Phi": [
+        "hoang tu chau phi"
+      ],
+      "Kim thơm": [
+        "kim thom"
+      ],
+      "Kim cương": [
+        "red kim cuong",
+        "kim cuong",
+        "cakimcuong"
+      ],
+      "Cá caramel": [
+        "caramel"
       ]
     }
   },
@@ -211,7 +400,11 @@
       "Bucephalandra": [
         "buce",
         "bucep",
-        "bucephalandra"
+        "bucephalandra",
+        "stradust",
+        "sliver powder",
+        "bui helena",
+        "helena gan bo"
       ],
       "Mị nương": [
         "mi nuong"
@@ -224,7 +417,15 @@
         "ray",
         "nana sing",
         "nana singapore",
-        "white thai"
+        "white thai",
+        "ghost zilla",
+        "ghostzilla",
+        "pinto",
+        "varking",
+        "panda king",
+        "marble vip",
+        "nana bui",
+        "ray nnpt"
       ],
       "Rêu": [
         "reu mini taiwan",
@@ -232,13 +433,21 @@
         "weeping moss",
         "christmas moss",
         "moss",
-        "reu"
+        "reu",
+        "minitaiwan",
+        "minitawan",
+        "mini taiwan"
       ],
       "Dương xỉ": [
         "duong xi",
         "java fern",
         "microsorum",
-        "dx indo"
+        "dx indo",
+        "dxlk",
+        "dxcp",
+        "dx trident",
+        "dx my nhan",
+        "dx la kim"
       ],
       "Thủy dương mai": [
         "thuy duong mai"
@@ -274,7 +483,45 @@
         "rong la han",
         "cay sau",
         "cay do",
-        "beo nhat"
+        "beo nhat",
+        "thuy cuc",
+        "tonia",
+        "le nhi",
+        "lang thai",
+        "he thang",
+        "he xoan",
+        "choi luoi",
+        "me nuoc",
+        "hoang thuy truc",
+        "sen tiger",
+        "xung do",
+        "xung var",
+        "thanh ngoc",
+        "cay la nuoc",
+        "tcnt",
+        "beo",
+        "dui trong",
+        "ho diep",
+        "goc mi"
+      ],
+      "Trầu bà": [
+        "trau ba",
+        "trau hong",
+        "trau ngu sac",
+        "cay trau",
+        "trau cao"
+      ],
+      "Cần thăng": [
+        "can thang"
+      ],
+      "Dứa thủy sinh": [
+        "dua thuy sinh"
+      ],
+      "Bách thủy tiên": [
+        "bach thuy tien"
+      ],
+      "Lan ý": [
+        "lan y"
       ]
     }
   },
@@ -294,7 +541,10 @@
         "oc tao do",
         "oc tao vang",
         "oc len",
-        "oc thap"
+        "oc thap",
+        "oc ken",
+        "oc vang",
+        "oc gi"
       ],
       "Tép cảnh": [
         "tep canh",
@@ -305,12 +555,24 @@
         "tep do",
         "tep vang",
         "neocaridina",
-        "caridina"
+        "caridina",
+        "tep mau",
+        "tep mui do",
+        "mui do",
+        "tep fire red",
+        "redcherry",
+        "red cherry",
+        "sakura",
+        "oc tep",
+        "tep"
       ],
       "Tôm cảnh": [
         "tom canh",
         "crayfish",
         "tom hum canh"
+      ],
+      "Cua cảnh": [
+        "cua nhen"
       ]
     }
   },
@@ -336,7 +598,20 @@
         "loc df",
         "xwa600",
         "xbl 400",
-        "df700"
+        "df700",
+        "loc",
+        "baki",
+        "ba ki",
+        "overflow",
+        "hbl801",
+        "hbl803",
+        "hw703a",
+        "xwa1000",
+        "df1300",
+        "khay tach phan",
+        "ong lang",
+        "loc dau tau",
+        "khay 3 tang"
       ],
       "Đèn": [
         "den led",
@@ -353,7 +628,20 @@
         "ufo hyper",
         "t140pro",
         "den ufo",
-        "den netlea"
+        "den netlea",
+        "xml",
+        "mayin",
+        "zako pom",
+        "zetlight",
+        "solar",
+        "sola",
+        "t90",
+        "t8",
+        "xuanmelong",
+        "dimmer",
+        "fatone",
+        "ufo",
+        "kzj"
       ],
       "CO₂": [
         "co2",
@@ -361,8 +649,7 @@
         "binh co2",
         "van dien",
         "van co2",
-        "tron co2",
-        "binh tien"
+        "tron co2"
       ],
       "Máy bơm": [
         "may bom",
@@ -370,22 +657,36 @@
         "atman",
         "bom nuoc",
         "bom moi",
-        "bom moi tinh"
+        "bom moi tinh",
+        "bom",
+        "baoyu",
+        "amara"
       ],
       "Máy sủi": [
         "may sui",
         "sui oxy",
-        "sui khi"
+        "sui khi",
+        "sui",
+        "oxy tich dien",
+        "sui tich dien",
+        "may oxy",
+        "oxy sabo",
+        "oxi",
+        "oxy",
+        "oxxy"
       ],
       "Máy sưởi": [
         "may suoi",
         "suoi ho",
-        "heater"
+        "heater",
+        "suoi"
       ],
       "Quạt / chiller": [
         "quat lam mat",
         "chiller",
-        "may lam lanh"
+        "may lam lanh",
+        "quat thuy sinh",
+        "bo quat"
       ],
       "Thiết bị khác": [
         "phu kien",
@@ -397,7 +698,22 @@
         "timer",
         "nhiet ke",
         "may set",
-        "combo co2"
+        "combo co2",
+        "in out",
+        "inout",
+        "in-out",
+        "but do tds",
+        "test ph",
+        "box duong"
+      ],
+      "Thổi luồng": [
+        "thoi luong",
+        "tao song"
+      ],
+      "Nắp hồ": [
+        "nap day",
+        "nap ho",
+        "nap dau"
       ]
     }
   },
@@ -410,26 +726,19 @@
         "ho ca",
         "be ca",
         "ho thuy sinh",
-        "ho om",
-        "be duc",
-        "ho duc",
-        "ho sieu trong",
-        "kinh sieu trong",
+        "be thuy sinh",
         "ho cubic",
-        "be cubic",
-        "ho xop",
-        "tank 120",
-        "tank 90",
-        "kieng sieu trong"
+        "ho duc"
       ],
       "Chân hồ / tủ": [
         "chan ho",
-        "chan sat",
-        "tu ho ca",
+        "ke ho",
         "tu ho",
-        "de inox",
-        "de go",
-        "chan inox"
+        "chan ke"
+      ],
+      "Chậu nuôi cá": [
+        "chau tam",
+        "chau nhua"
       ]
     }
   },
@@ -442,7 +751,15 @@
         "lua kim sa tung",
         "lua ong",
         "lua linh sam",
-        "layout lua"
+        "layout lua",
+        "kst",
+        "sa tung",
+        "hai sa quy",
+        "thach bi",
+        "cam xe",
+        "canh tha",
+        "canh treo",
+        "boc lua"
       ],
       "Đá": [
         "da thuy sinh",
@@ -451,7 +768,16 @@
         "da nham thach",
         "da cuoi",
         "da seiryu",
-        "da nui lua"
+        "da nui lua",
+        "da hakkai",
+        "da tram tich",
+        "da via",
+        "da cui",
+        "da setup",
+        "vien da",
+        "da co don",
+        "da soi",
+        "lua da"
       ],
       "Nền / cát": [
         "phan nen",
@@ -461,17 +787,50 @@
         "cat trang",
         "cat vang",
         "cat suoi",
-        "cat nen"
+        "cat nen",
+        "san suoi",
+        "soi suoi",
+        "san soi",
+        "san gom",
+        "cat garnet",
+        "cat do garnet",
+        "cat biotop",
+        "cat song",
+        "saigon river sand",
+        "cat dark",
+        "kg cat",
+        "kg san",
+        "kg soi",
+        "nen gex",
+        "control soil",
+        "controlsoil",
+        "cat",
+        "san"
       ],
       "Vật liệu lọc": [
-        "matrix",
         "matrix pond",
         "siporax",
         "substrat pro",
         "vat lieu loc",
         "bong loc",
         "su loc",
-        "nham thach"
+        "nham thach",
+        "matrix",
+        "maxtrix",
+        "maxtric",
+        "vll",
+        "bong can",
+        "da long vu",
+        "long vu",
+        "mountain tree",
+        "moutain tree",
+        "moutain cao cap",
+        "purigen",
+        "jmat",
+        "su thanh",
+        "su v1",
+        "su v3",
+        "cu sen"
       ],
       "Layout / lá khô": [
         "layout",
@@ -479,6 +838,19 @@
         "la biotope",
         "la bang kho",
         "la kho"
+      ],
+      "Đồ trang trí": [
+        "mo hinh",
+        "tau dam",
+        "hai dang",
+        "ruong kho bau",
+        "hang ca",
+        "dat nung",
+        "nieu dat",
+        "nieu nho",
+        "chum",
+        "chau men soi",
+        "vat tha"
       ]
     }
   },
@@ -497,7 +869,12 @@
         "hikari",
         "trung chi",
         "trung huyet",
-        "bobo vien"
+        "bobo vien",
+        "cam",
+        "bobo",
+        "trung trang",
+        "trung vang",
+        "atemia"
       ],
       "Vi sinh": [
         "vi sinh",
@@ -513,7 +890,12 @@
         "prime",
         "khu clo",
         "khu doc",
-        "thuoc tri nam"
+        "thuoc tri nam",
+        "methylene",
+        "methylen",
+        "tay giun",
+        "bu nuoc",
+        "seachem"
       ],
       "Phân nước": [
         "phan nuoc",

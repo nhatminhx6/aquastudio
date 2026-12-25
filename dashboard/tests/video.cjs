@@ -14,7 +14,8 @@ test('video controls exist and tabs match panels',()=>{
  for(const look of Object.values(presets))assert.deepEqual(Object.keys(look).sort(),list('look').sort())
  const old=look=>upgrade({data:{look,clips:[{path:'/a'}]}}).data
  assert.deepEqual(old({cast:.4,light:0}).clips[0].look,presets.vibrant)
- assert.deepEqual(old({cast:0,light:0}),{clips:[{path:'/a',look:presets.none}]})
+ assert.deepEqual(old({cast:0,light:0}),{clips:[{path:'/a',look:presets.none}],watermark:true})
+ assert.equal(upgrade({data:{clips:[],watermark:false}}).data.watermark,false)
 })
 test('preview time maps to the right clip and source time',()=>{
  const project={data:{clips:[{start:1,end:3,speed:1},{start:10,end:12,speed:.5},{start:0,end:4,speed:2}]}}

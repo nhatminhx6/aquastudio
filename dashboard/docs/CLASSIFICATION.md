@@ -9,7 +9,7 @@ Phân biệt **loại sản phẩm**, **sản phẩm cụ thể** và **mục đ
 1. Thu thập ở chế độ **Tất cả** để giữ mọi bài có ID hợp lệ, kể cả không có giá. Chế độ Giá cá/Nhu cầu/Khám phá là các lượt thu thập có bộ lọc riêng, không phải bản lưu đầy đủ; nếu muốn phân tích lại sau này, ưu tiên Tất cả.
 2. Gộp bản lưu theo ID bài viết bằng cơ chế tích lũy hiện có.
 3. Chuẩn hóa văn bản (Unicode NFKC, bỏ ký tự zero-width, bỏ dấu, viết thường).
-4. Dò tên/bí danh theo biên từ, mã Pleco L-number, ngữ cảnh và kích thước hồ; hạn chế từ khóa xuất hiện chỉ trong ngữ cảnh. Nhận diện mục đích riêng.
+4. Dò tên/bí danh theo biên từ, mã L-number / CW-number, rồi cân từng từ theo ngữ cảnh: hàng đang rao hay chỉ được nhắc tới (xem mục v2.0). Nhận diện mục đích riêng.
 5. Nếu không nhận diện được, dò gần đúng các từ chuyên ngành đủ dài. Gắn nhãn cần duyệt hoặc chưa xác định thay vì khẳng định.
 6. Lưu cache, hiển thị nhãn và bằng chứng. Người dùng duyệt/sửa hoặc chủ động yêu cầu AI cho một bài.
 7. Tổng quan thống kê tất cả nhóm, nhưng số liệu mua/bán cá, bảng giá cá và Nhu cầu chỉ dùng nhóm cá. Giá phải có bằng chứng ở cấp dòng; không đưa giá hồ/phụ kiện vào giá cá.
@@ -32,13 +32,14 @@ Tệp `aquaintel/classification/taxonomy.json` là nguồn từ điển có th�
 
 Mục đích độc lập: `sell`, `buy`, `exchange`, `clearance`, `ask`, `share`, `unknown`. Có thể chọn nhiều mục đích.
 
-Ví dụ: "Cần đổi lọc bio sang đèn S3" => equipment / exchange; "Ranchu - Oranda 3k" => fish / sell; "Cao 50 ngang 50 sâu 25 ... 450k" => tanks / sell (dựa trên kích thước); "Congo 100k + lọc bio 200k" => fish + equipment; chỉ dòng giá Congo đi vào bảng giá cá. Các nhãn tự động là giả định, chưa phải kết quả xác minh.
+Ví dụ: "Cần đổi lọc bio sang đèn S3" => equipment / exchange; "Ranchu - Oranda 3k" => fish / sell; "Cao 50 ngang 50 sâu 25 ... 450k" => unknown / sell (kích thước đơn lẻ có thể là lũa hoặc đá); "Congo 100k + lọc bio 200k" => fish + equipment; chỉ dòng giá Congo đi vào bảng giá cá. Các nhãn tự động là giả định, chưa phải kết quả xác minh.
 
 ## Thành phần và công nghệ
 
 | Thành phần | Trạng thái |
 |---|---|
 | `classification/__init__.py` | Phân loại local; regex câu/ngữ cảnh, từ điển, Unicode chuẩn hóa, fuzzy matching; lưu và đọc nhãn |
+| `classification/context.py` | Cân ngữ cảnh, đối chiếu dấu tiếng Việt, nhận diện hồ/chân hồ |
 | `classification/taxonomy.json` | Từ điển của ngành, có thể mở rộng |
 | `classification/ai.py` | Adapter OpenAI Chat Completions Structured Outputs, chỉ chạy khi anh chủ động yêu cầu trên một bài |
 | SQLite | `data/classification.sqlite`, cache và nhãn duyệt |
@@ -67,7 +68,7 @@ Các thư viện ngoài chưa được cài trong phiên sandbox. Không cần c
 
 ## Lưu trữ
 
-`labels(post_id, content_hash, version, method, payload)`, khóa chính (post_id, content_hash), index hash/method. Version gắn với hash taxonomy và phiên bản logic; tăng version logic khi thay quy tắc. Payload gồm categories, intents, entities (category/name/evidence/method), quality, method, version. quality là trạng thái review chứ không phải xác suất.
+`labels(post_id, content_hash, version, method, payload)`, khóa chính (post_id, content_hash), index hash/method. Version gắn với hash của taxonomy và hai tệp luật, nên sửa luật hay từ điển là nhãn máy tự tính lại; nhãn người dùng và AI giữ nguyên. Payload gồm categories, intents, entities (category/name/evidence/method), quality, method, version. quality là trạng thái review chứ không phải xác suất.
 
 Ứng dụng tự bổ sung cache khi đọc các bản lưu và khi cập nhật lượt hiện tại; không viết lại posts.json hay DB thu thập. CSV/JSON tải từ dashboard bổ sung phân loại. File snapshot gốc vẫn giữ format cũ. Sao lưu `data/classification.sqlite` cùng thư mục data sau khi thoát app.
 
@@ -113,3 +114,40 @@ Dữ liệu là mục đầu tiên trên menu và là màn khởi động mặc 
 - Dùng market_categories cho bộ lọc, số đếm, bảng giá và phân tích nhu cầu. Giữ classification.categories để sửa nhãn gốc. Nếu một bài có fish và nhóm khác, thay fish bằng mixed trong market_categories. Bài vẫn tìm thấy qua nhóm sản phẩm còn lại và “Cá & mặt hàng khác”. Dữ liệu gốc giữ nguyên.
 - Phân biệt tư vấn/tứ vân, lúa/lũa và đèn/đen/đến. Kiểm tra cụm từ cạnh cầu vồng, neon, bút chì, thông tin kích thước và mô tả môi trường sống. Ưu tiên dòng giá gốc khi tên suy luận xung đột. Không coi lý do chuyển nhà là tiêu chí loại bài.
 - Nhãn từ người dùng và AI đã lưu vẫn được giữ. Đổi tên một số dòng thương mại sang tên trung tính khi chưa đủ căn cứ định danh. Bài bán hỗn hợp không được cộng vào thống kê cá riêng, kể cả có giá cá ghi rõ. Đây là lựa chọn ưu tiên giảm nhiễu. Các quy tắc có thể còn bỏ sót hoặc nhận nhầm.
+
+## Hàng rao và hàng nhắc tới (v2.0)
+
+- Mỗi từ khớp có một mức: STRONG là hàng đang rao, WEAK là chỉ nhắc tới, DROP là không liên quan. WEAK chỉ được dùng khi cả bài không có STRONG. Ví dụ "đèn … luôn chân inox" chỉ là Thiết bị, "lũa hợp bể 1m2" chỉ là Vật liệu.
+- Hồ cá phải có bằng chứng riêng: kích thước đi với hồ/bể, loại hồ, từ mua bán, hoặc kích thước đi với kính (8li, siêu trong, mvt). Kích thước đơn lẻ không đủ. "Cho / hợp / trang trí / nắp hồ" không tính là bán hồ. Hàm `tanks()` trong `context.py`.
+- Từ có dấu phải đúng dấu (lũa khác lựa/lụa/lửa/lúa, tứ vân khác tư vấn/tự vận). Vài từ không dấu quá mơ hồ thì cần dấu hoặc từ đi kèm: `ACCENTS`, `NEEDS_ACCENT`, `CUE`.
+- Bài bán nhiều món vẫn có mặt ở mọi nhóm của các món đó.
+- Đã đọc 1.153 bài khác nội dung (1.517 bài lưu) để sửa luật. Đây cũng là tập dùng để viết luật nên không phải thước đo độ chính xác độc lập.
+- Khi gặp bài sai: thêm câu thật vào `tests/test_classification.py` trước, rồi mới sửa luật hoặc từ điển.
+
+## Loại tin (v3.0)
+
+Mỗi bài thuộc đúng một loại: `offer` tin rao, `want` cần mua, `question` hỏi đáp, `talk` chuyện trò, hoặc `unsure` chưa rõ. Loại tin quyết định `intents`; luật từ khóa cũ chỉ còn dùng để tách bán thường / thanh lý / trao đổi.
+
+- `purpose.py` đọc bài bằng mô hình tuyến tính (hồi quy logistic) trên cụm 1–3 từ và các dấu hiệu: giá, số điện thoại, kích thước, "cần +" / "cần -", câu hỏi, nhóm đăng, ý kiến của luật cũ. Chỉ dùng thư viện chuẩn, khoảng 0,2 ms mỗi bài.
+- `purpose.json` là trọng số đã học. `purpose_labels.json` là nhãn đọc tay của 1.590 bài, chỉ gồm ID bài và loại (S rao, B mua, Q hỏi, C chuyện trò, U không đủ căn cứ).
+- Dưới độ chắc 0,65 thì xếp vào Chưa rõ thay vì đoán.
+- Thông báo, Kèo và Cần mua dùng chung loại tin này. Bình luận và bài chưa rõ vẫn theo luật cũ.
+
+Kết quả chia 5 phần, bài gần giống nhau không nằm ở cả hai phía:
+
+| | Luật cũ | Mô hình |
+|---|---|---|
+| Nhận ra tin rao | 43% | 92%, đọc ra đúng 98% |
+| Nhận ra bài cần mua | 90%, đọc ra đúng 74% | 90%, đọc ra đúng 94% |
+| Nhận ra câu hỏi | 2% | 81%, đọc ra đúng 79% |
+| Nhận ra chuyện trò | 3% | 60%, đọc ra đúng 79% |
+
+Tách tin mua bán với hỏi / chuyện trò đúng 97,5% trên 93% số bài xếp được. Nhãn do một người đọc nên bài mập mờ có thể gây tranh cãi. Đã thử Qwen3 8B chạy trên máy với 60 bài khó: 75% so với 77% của mô hình này, nên không dùng.
+
+Dạy lại sau khi sửa nhiều nhãn trong app (cần scikit-learn, không cài vào môi trường của app):
+
+```sh
+python3.12 -m venv /tmp/ml && /tmp/ml/bin/pip install scikit-learn
+/tmp/ml/bin/python -m aquaintel.classification.train --check   # chỉ đo
+/tmp/ml/bin/python -m aquaintel.classification.train           # đo rồi ghi purpose.json
+```

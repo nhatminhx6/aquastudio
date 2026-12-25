@@ -2,13 +2,15 @@
 import argparse
 import json
 import random
+import re
 import time
 import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
 from .demand import catalog, prepare
-from .prices import quotes
+from .prices import fold, quotes, terms
+from .fishprices import fish_quotes
 from .classification import classify
 from .__main__ import Store, group
 
@@ -20,6 +22,8 @@ OLD_DAYS = 3
 # Newest first means a known post on top leaves nothing new below it. A recent pinned post
 # breaks that, so every few rounds, and after any cut-short visit, the group is read deeper.
 DEEP_EVERY = 5
+# Reading back over several days takes far more posts than a normal run.
+SWEEP_LIMIT = 600
 
 
 def posted(row):
@@ -29,9 +33,27 @@ def posted(row):
         return None
 
 
-def stale(row):
+def stale(row, days=OLD_DAYS):
     at = posted(row)
-    return at is not None and time.time()-at > OLD_DAYS*86400
+    return at is not None and time.time()-at > days*86400
+
+
+def group_names(root):
+    """Names seen on Facebook, by the slug in the group link."""
+    path = root/'group_names.json'
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def name_group(root, slug, title):
+    """Remember the name in a page title such as "(3) Hội cá cảnh | Facebook"."""
+    found = re.fullmatch(r'(?:\(\d+\+?\)\s*)?(.+?)\s*\|\s*Facebook', ' '.join(title.split())) if isinstance(title, str) else None
+    names = group_names(root)
+    if not found or names.get(slug) == found[1][:200]:
+        return
+    path = root/'group_names.json'
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(dict(names, **{slug: found[1][:200]}), ensure_ascii=False))
+    tmp.replace(path)
 
 
 class EmbeddedJob:
@@ -57,6 +79,50 @@ class EmbeddedJob:
     def scheduled(self):
         return self.rec.get('schedule', {}).get('enabled', False)
 
+    @staticmethod
+    def slugs(urls):
+        if not isinstance(urls, list) or not 1 <= len(urls) <= 10:
+            raise ValueError('Nhập từ 1 đến 10 link nhóm, mỗi dòng một link.')
+        groups = []
+        for i, url in enumerate(urls, 1):
+            try:
+                slug = group(url.strip() if isinstance(url, str) else '')
+            except argparse.ArgumentTypeError as exc:
+                raise ValueError(f'Nhóm {i} · {exc}') from exc
+            if slug.lower() in {g.lower() for g in groups}:
+                raise ValueError(f'Nhóm {i} bị trùng.')
+            groups.append(slug)
+        return groups
+
+    @property
+    def days(self):
+        """How far back this run reads, or None when it is not a sweep."""
+        return (self.rec.get('schedule') or {}).get('days')
+
+    def sweep(self, urls, days):
+        """Read every post of the last days once. A running schedule waits and then goes on."""
+        with self.lock:
+            if type(days) is not int or not 1 <= days <= 30:
+                raise ValueError('Chọn từ 1 đến 30 ngày.')
+            groups, before = self.slugs(urls), None
+            if self.rec.get('active') and not self.scheduled:
+                raise ValueError('Đang thu thập. Chờ xong hoặc bấm Dừng rồi quét.')
+            if self.scheduled:
+                plan = self.rec['schedule']
+                before = plan.get('before') if self.days else dict(options=self.rec['options'], plan=dict(plan, results=[], next_at=None))
+                self.stop()
+            self._begin(dict(limit=SWEEP_LIMIT, comments=False), dict(enabled=True, groups=groups, minutes=1, results=[], next_at=None,
+                                                                     hunt=True, days=days, before=before))
+
+    def restore(self):
+        """Bring back the schedule that a sweep put on hold."""
+        before = self.rec['schedule'].get('before')
+        if before:
+            plan = before['plan']
+            self.rec.update(options=before['options'], schedule=dict(plan, enabled=True, next_at=time.time()+plan['minutes']*60))
+        else:
+            self.rec['schedule'].update(enabled=False, next_at=None)
+
     def schedule(self, options):
         with self.lock:
             replace = options.get('replace') is True
@@ -64,19 +130,9 @@ class EmbeddedJob:
                 raise ValueError('Dừng lượt hiện tại trước khi bật lịch.')
             urls = options.get('urls')
             minutes = options.get('minutes')
-            if not isinstance(urls, list) or not 1 <= len(urls) <= 10:
-                raise ValueError('Nhập từ 1 đến 10 link nhóm, mỗi dòng một link.')
+            groups = self.slugs(urls)
             if type(minutes) is not int or not 1 <= minutes <= 10080:
                 raise ValueError('Chọn thời gian chờ từ 1 đến 10.080 phút.')
-            groups = []
-            for i, url in enumerate(urls, 1):
-                try:
-                    slug = group(url.strip() if isinstance(url, str) else '')
-                except argparse.ArgumentTypeError as exc:
-                    raise ValueError(f'Nhóm {i} · {exc}') from exc
-                if slug.lower() in {g.lower() for g in groups}:
-                    raise ValueError(f'Nhóm {i} bị trùng.')
-                groups.append(slug)
             plan = dict(enabled=True, groups=groups, minutes=minutes, results=[], next_at=None)
             if options.get('hunt') is True:
                 if minutes < 2:
@@ -120,12 +176,12 @@ class EmbeddedJob:
         return self.rec['schedule'].setdefault('groupsRead', {}).setdefault(self.output.parent.name, dict(complete=False, pinned=[]))
 
     def caught_up(self):
-        return self.rec['streak'] >= OLD_IN_A_ROW or (self.rec.get('reached', False) and not self.deep())
+        return self.rec['streak'] >= OLD_IN_A_ROW or not self.days and (self.rec.get('reached', False) and not self.deep())
 
     def visit(self, row, known):
         pid = row['id']
         self.rec['visited'].append(pid)
-        old = pid in known or stale(row)
+        old = stale(row, self.days) if self.days else pid in known or stale(row)
         self.rec['streak'] = self.rec['streak']+1 if old else 0
         if not old:
             self.rec['fresh'].append(pid)
@@ -162,7 +218,7 @@ class EmbeddedJob:
             else:
                 slug = group(options['url'])
                 limit = int(options['limit'])
-                if not 1 <= limit <= 100:
+                if not 1 <= limit <= (SWEEP_LIMIT if plan and plan.get('days') else 100):
                     raise ValueError('Giới hạn từ 1 đến 100 bài.')
                 comments = options['comments'] is True
                 survey=options.get('survey','normal')
@@ -199,6 +255,12 @@ class EmbeddedJob:
                     self.rec['active'] = False
                     self._begin(self.rec['options'], dict(plan, results=results))
                     return
+                if plan.get('days'):
+                    self.rec['schedule'] = dict(plan, results=results)
+                    self.rec.update(active=False, message=f"Đã quét xong {plan['days']} ngày")
+                    self.restore()
+                    self.save()
+                    return
                 rest = plan['minutes']
                 if plan.get('hunt'):
                     if time.localtime().tm_hour < 6:
@@ -210,7 +272,11 @@ class EmbeddedJob:
 
     def stop(self):
         with self.lock:
-            if self.scheduled:
+            if self.scheduled and self.days:
+                self.rec.update(active=False, message='Đã dừng quét')
+                self.restore()
+                self.save()
+            elif self.scheduled:
                 self.rec['schedule'].update(enabled=False, next_at=None)
                 self.finish('Đã tắt lịch')
             elif self.rec.get('active'):
@@ -224,8 +290,11 @@ class EmbeddedJob:
         with self.lock:
             rows = self.run_rows()
             plan = self.rec.get('schedule')
-            return dict(schedule=dict(plan) if plan else None, rejected=len(self.rec.get('rejected',[])), active=self.rec.get('active', False), key=self.rec.get('key') if rows else None,
-                        options=self.rec.get('options'), message=self.rec.get('message','Sẵn sàng'),
+            options = self.rec.get('options')
+            if options and options.get('limit', 0) > 100:
+                options = dict(options, limit=100)  # The page fills its form from this.
+            return dict(schedule={k: v for k, v in plan.items() if k != 'before'} if plan else None, rejected=len(self.rec.get('rejected',[])), active=self.rec.get('active', False), key=self.rec.get('key') if rows else None,
+                        options=options, message=self.rec.get('message','Sẵn sàng'),
                         rows=rows, downloads=bool(rows) and not self.rec['active'])
 
     def poll(self):
@@ -253,6 +322,7 @@ class EmbeddedJob:
             if not self.rec.get('active') or body['token'] != self.rec['token']:
                 raise ValueError('Lượt đã dừng.')
             opts = self.rec['options']
+            name_group(self.base.parent, self.output.parent.name, body.get('title'))
             hunting = self.hunting
             erased = self.erased()
             known = self.known_ids() | erased if hunting else ()
@@ -291,6 +361,12 @@ class EmbeddedJob:
                                 rejected.append(pid)
                                 continue
                             offers = quotes(row,opts['keywords'],opts['comments'])
+                            if 'fish' in categories:
+                                wanted = [fold(t) for t in terms(opts['keywords'])]
+                                fuller = [o for o in fish_quotes(row,opts['comments']) if not wanted or any(
+                                    w in fold(' '.join((o['Dòng'],o['Nhóm'],o['Dòng ghi giá']))) for w in wanted)]
+                                lines = {o['Dòng ghi giá'] for o in fuller}
+                                offers = fuller+[o for o in offers if o['Dòng ghi giá'] not in lines]
                             if not offers:
                                 rejected.append(pid)
                                 continue
@@ -313,7 +389,7 @@ class EmbeddedJob:
                     store.db.close()
             n = len(self.rec['fresh']) if hunting else len(self.rows())
             if hunting and self.caught_up():
-                self.finish(f'Có {n} bài mới' if n else 'Chưa có bài mới')
+                self.finish(f'Đã đọc {n} bài trong {self.days} ngày' if self.days else f'Có {n} bài mới' if n else 'Chưa có bài mới')
             elif n >= opts['limit']:
                 self.finish('Đã thu đủ số bài')
             elif len(self.rec.get('rejected',[])) >= 500:
@@ -321,4 +397,4 @@ class EmbeddedJob:
             elif body.get('done'):
                 self.finish(body.get('message') or 'Đã hết bài có thể đọc')
             else:
-                self.rec['message'] = body.get('message') or (f'Đã thấy {n} bài mới' if hunting else f'Đã lưu {n} bài')
+                self.rec['message'] = body.get('message') or (f'Đã đọc {n} bài' if self.days else f'Đã thấy {n} bài mới' if hunting else f'Đã lưu {n} bài')

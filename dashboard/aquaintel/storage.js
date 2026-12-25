@@ -40,7 +40,7 @@
    const tile=node('div');tile.append(node('b',value),node('span',label));totals.append(tile)
   }
   const group=e('storeGroup'),picked=group.value
-  group.replaceChildren(new Option('Mọi nhóm',''),...[...new Set(data.parts.map(p=>p.group))].map(g=>new Option('Nhóm '+g,g)))
+  group.replaceChildren(new Option('Mọi nhóm',''),...[...new Set(data.parts.map(p=>p.group))].map(g=>new Option(groupLabel(g),g)))
   group.value=[...group.options].some(o=>o.value===picked)?picked:''
   const shown=visible(),list=e('storeDays');list.replaceChildren()
   for(const day of data.days){
@@ -64,7 +64,7 @@
     const runs=node('div',undefined,'store-runs')
     for(const p of parts){
      const line=node('label'),when=clock(p.since)+(clock(p.since)===clock(p.until)?'':'–'+clock(p.until))
-     line.append(box([p],kinds[p.kind]+' '+when+' nhóm '+p.group),node('span',when),node('span',kinds[p.kind]+' · '+p.group),node('span',number(p.posts)+' bài · '+number(p.comments)+' bình luận'),node('span',p.busy?'Đang quét':weight(p.bytes)))
+     line.append(box([p],kinds[p.kind]+' '+when+' '+groupLabel(p.group)),node('span',when),node('span',kinds[p.kind]+' · '+groupLabel(p.group)),node('span',number(p.posts)+' bài · '+number(p.comments)+' bình luận'),node('span',p.busy?'Đang quét':weight(p.bytes)))
      runs.append(line)
     }
     row.append(runs)
