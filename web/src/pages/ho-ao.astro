@@ -1,0 +1,292 @@
+---
+import { getImage, Picture } from 'astro:assets';
+import Khung from '../layouts/Khung.astro';
+import Ho from '../components/Ho.astro';
+import { sanPham, vnd } from '../data/san-pham';
+import { hoiDap, tuyet } from '../lib/seo';
+import nenCat from '../assets/nen-cat.jpg';
+import nenDat from '../assets/nen-dat.jpg';
+import nenRung from '../assets/ho-thuy-sinh.png';
+import type { Hang } from '../lib/ho-ao';
+const hang: Hang = {}, anhCa: Record<string, string> = {}, nho: Record<string, string> = {};
+for (const p of sanPham) {
+  const anh = (await getImage({ src: p.anh, width: p.loai === 'ca' ? 640 : p.anh.width, format: 'webp' })).src;
+  nho[p.slug] = (await getImage({ src: p.anh, width: 144, format: 'webp' })).src;
+  if (p.loai === 'ca') anhCa[p.slug] = anh;
+  for (const k of p.co) hang[`${p.slug}@${k.id}`] = { ten: p.co.length > 1 ? `${p.ten} ${k.ten}` : p.ten, tenNgan: p.tenNgan, gia: k.gia, donVi: p.donVi, loai: p.loai, slug: p.slug, cm: p.loai === 'ca' ? parseInt(k.ten) + (p.co.length > 1 ? 0 : 1) : p.rong ?? 15, con: p.conHang, anh, lit: p.lit, nuoi: p.nuoi };
+}
+const nhom = [['Thả cá', 'ca'], ['Trồng cây', 'cay']] as const;
+const hop = (slug: string) => { const p = sanPham.find((x) => x.slug === slug)!; return p.loai === 'ca' ? `hồ từ ${p.lit} lít` : p.bang.find(([k]) => k === 'Vị trí')?.[1].split(',')[0].toLowerCase(); };
+const nen = await Promise.all(([['cat', 'Cát sáng', nenCat], ['dat', 'Đất nền', nenDat], ['rung', 'Thung lũng rêu', nenRung]] as const).map(async ([id, ten, anh]) => ({ id, ten, anh, nho: (await getImage({ src: anh, width: 240, format: 'webp' })).src })));
+const hoi = [
+  { q: 'Hồ ảo có lưu lại không?', a: 'Có. Hồ được lưu ngay trên trình duyệt bạn đang dùng, lần sau mở lại vẫn còn. Muốn xem trên máy khác thì chép link của hồ và mở ở máy đó.' },
+  { q: 'Cỡ cá và cây trong hồ ảo có đúng không?', a: 'Cá và cây to nhỏ theo số lít bạn chọn, nên hồ càng lớn thì chúng trông càng nhỏ. Đây là tỉ lệ gần đúng để dễ hình dung bố cục.' },
+  { q: 'Dựng xong thì mua cả hồ được không?', a: 'Được. Bấm "Cho cả hồ vào túi" là mọi con cá và khóm cây trong hồ vào túi cá, bạn vẫn sửa được số lượng trước khi đặt.' },
+];
+const moTa = 'Tự dựng hồ thủy sinh ảo ngay trên web: thả cá, kéo cây tới chỗ bạn thích, chọn số lít và xem cá có hợp nhau không. Miễn phí, không cần đăng ký.';
+const ld = [{ '@type': 'WebApplication', name: 'Hồ thủy sinh ảo Thu Thủy', url: tuyet('/ho-ao/', Astro.site), description: moTa, applicationCategory: 'DesignApplication', operatingSystem: 'Any', inLanguage: 'vi', offers: { '@type': 'Offer', price: 0, priceCurrency: 'VND' } }, hoiDap(hoi)];
+---
+<Khung title="Hồ thủy sinh ảo: tự thả cá, trồng cây" moTa={moTa} vet={[['Hồ ảo', '/ho-ao/']]} ld={ld}>
+<div class="khung ao-dau"><h1>Dựng hồ của bạn</h1><p>Thả cá, kéo cây tới chỗ bạn thích. Ưng rồi thì cho cả hồ vào túi.</p></div>
+<div class="khung ao" id="ao" data-hang={JSON.stringify(hang)} data-dan={JSON.stringify(sanPham.filter((p) => p.nuoi?.dan).map((p) => p.slug))}>
+<div class="ao-trai">
+<div class="ao-be"><Ho class="ao-ho" canh="ao" loai={[]} anhCa={anhCa} nenTrong>
+{nen.map((n) => <div class="ao-nen" data-canh-nen={n.id} hidden={n.id !== 'cat'}><Picture src={n.anh} alt={n.id === 'cat' ? 'Hồ thủy sinh ảo nhìn thẳng qua mặt kính' : ''} formats={['avif', 'webp']} fallbackFormat="jpg" widths={[640, 960, 1280, 1800]} sizes="(max-width: 999px) 100vw, 900px" quality={72} loading={n.id === 'cat' ? 'eager' : 'lazy'} fetchpriority={n.id === 'cat' ? 'high' : 'auto'} style={n.id === 'rung' ? 'object-fit:cover;object-position:58% 50%' : ''} /></div>)}
+<canvas id="sang" aria-hidden="true"></canvas><div id="vuon"></div><div id="den" aria-hidden="true"></div><div class="ao-kinh" aria-hidden="true"></div>
+<div id="sua" class="ao-sua" role="group" aria-label="Sửa cây đang chọn" hidden><strong id="sua-ten"></strong><button type="button" data-sua="nho">Nhỏ lại</button><button type="button" data-sua="to">To ra</button><button type="button" data-sua="lat">Lật</button><button type="button" data-sua="nho-cay">Nhổ cây</button></div>
+</Ho></div>
+<div class="ao-mua" id="mua"><p class="ao-tong"><strong class="tien" id="tong">0₫</strong><span class="nhat" id="dem-mon"></span></p><button type="button" class="btn" id="vao-tui">Cho cả hồ vào túi</button><p id="bao" role="status"></p></div>
+<div class="ao-phu" id="phu"><div id="nhac" class="ao-nhac" role="status"></div>
+<div class="ao-cuoi"><p class="nhat">Kéo cây để dời chỗ. Chạm vào nước để cho cá ăn.</p><div class="hang"><button type="button" class="chon nho" id="luu-anh">Lưu ảnh</button><button type="button" class="chon nho" id="link">Chép link hồ</button><button type="button" class="chon nho" id="don">Dọn hồ</button></div></div></div>
+</div>
+<div class="ao-phai" id="phai">
+<div id="duoc-gui" class="ao-gui" hidden><p>Bạn đang xem hồ được gửi tới.</p><div class="hang"><button type="button" class="chon nho" id="giu">Giữ làm hồ của tôi</button><button type="button" class="chon nho" id="ve-toi">Về hồ của tôi</button></div></div>
+<section><h2>Hồ mẫu</h2><div class="ao-chon-nen ao-mau" role="group" aria-label="Hồ mẫu">{[['neon', 'Đàn neon'], ['thanTien', 'Thần tiên'], ['rotala', 'Rừng Rotala']].map(([k, ten]) => <button type="button" data-mau={k}><canvas width="360" height="240" aria-hidden="true"></canvas><span>{ten}<br><span class="nhat"></span></span></button>)}</div></section>
+<section><h2>Chọn hồ</h2>
+<label class="ao-lit"><span class="an">Số lít của hồ</span><span class="ao-lit-chu"><output id="lit-chu">60 lít</output><span class="nhat" id="dai-chu"></span></span><input id="lit" type="range" min="40" max="300" step="10" value="60" autocomplete="off"></label>
+<div class="ao-chon-nen" role="group" aria-label="Nền hồ">{nen.map((n) => <button type="button" data-nen={n.id} aria-pressed={String(n.id === 'cat')}><img src={n.nho} alt="" width="120" height="64">{n.ten}</button>)}</div>
+<div class="ao-den" role="group" aria-label="Ánh sáng">{[['ngay', 'Ban ngày'], ['chieu', 'Hoàng hôn'], ['dem', 'Ban đêm']].map(([k, ten]) => <button type="button" data-den={k} aria-pressed={String(k === 'ngay')}>{ten}</button>)}</div></section>
+{nhom.map(([ten, loai]) => <section><h2>{ten}</h2><ul class="ao-ds">{Object.entries(hang).filter(([, m]) => m.loai === loai).map(([id, m]) => <li data-id={id}><img src={nho[m.slug]} alt="" width="60" height="56" style={m.slug === 'ca-than-tien' ? `padding:${(10 - m.cm) * 0.09}rem` : ''}><div><strong>{m.ten}</strong><br><span class="nhat">{m.con ? vnd(m.gia) : 'Tạm hết'}, <span class="lien-chu">{hop(m.slug)}</span></span></div><div class="dem-so"><button type="button" class="tron" data-buoc="-1" aria-label={`Bớt ${m.ten}`}>−</button><output>0</output><button type="button" class="tron" data-buoc="1" aria-label={`Thêm ${m.ten}`}>+</button></div></li>)}</ul></section>)}
+</div>
+</div>
+<section class="hoi"><div class="khung"><h2>Hỏi về hồ ảo</h2><dl>{hoi.map((h) => <div class="len"><dt>{h.q}</dt><dd>{h.a}</dd></div>)}</dl></div></section>
+<section class="khung cn-khoi"><h2>Đọc trước khi dựng hồ thật</h2><ul class="cn"><li><a href="/cam-nang/ho-bao-nhieu-lit-nuoi-duoc-bao-nhieu-ca/"><h3>Hồ bao nhiêu lít thì nuôi được bao nhiêu cá?</h3><p>Bảng số cá gợi ý cho hồ 40 đến 200 lít.</p></a></li><li><a href="/cam-nang/cay-thuy-sinh-de-trong-cho-nguoi-moi/"><h3>Cây thủy sinh dễ trồng cho người mới</h3><p>Chọn cây theo ánh sáng và công chăm.</p></a></li></ul></section>
+</Khung>
+<style is:global>
+.ao-dau{padding-block:.25rem 1.5rem;display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 2rem}.ao-dau h1{font-size:clamp(2.4rem,4vw,3.5rem)}
+.ao{display:grid;grid-template-columns:minmax(0,1fr) 25rem;gap:1.5rem 3rem;padding-bottom:var(--khoang);align-items:start}
+.ao-trai{position:sticky;top:1rem;display:grid;gap:1.25rem}.ao-phai{display:grid;gap:2.25rem}.ao-phai h2{font-size:2rem;margin-bottom:.5rem}
+.ao-be{position:relative;padding-bottom:.6rem}
+.ao-be::before{content:'';position:absolute;inset:auto -.4% 0;height:.6rem;background:linear-gradient(#2a2320,#4a3a32 30%,#2f2521);border-radius:0 0 .2rem .2rem;box-shadow:0 1.6rem 2rem -.9rem rgb(40 24 16/.55)}
+.ao-ho{aspect-ratio:3/2;border-radius:.2rem .2rem 0 0;isolation:isolate;user-select:none;-webkit-user-select:none}
+.ao-ho canvas{pointer-events:none}.ao-ho>canvas[data-canh]{z-index:2}.ao-ho #sang{z-index:1}
+.ao-nen,.ao-nen img{position:absolute;inset:0;width:100%;height:100%}
+.ao-kinh{position:absolute;inset:0;z-index:300;pointer-events:none;box-shadow:inset 0 0 0 1px rgb(214 240 234/.55),inset .3rem 0 .15rem -.12rem rgb(196 236 228/.5),inset -.3rem 0 .15rem -.12rem rgb(196 236 228/.5),inset 0 .22rem 0 rgb(235 250 246/.75);background:linear-gradient(112deg,transparent 7%,rgb(255 255 255/.085) 7.2% 15%,transparent 15.2% 17.5%,rgb(255 255 255/.05) 17.7% 20%,transparent 20.2%)}
+#vuon{display:contents}
+#den{position:absolute;inset:0;z-index:250;pointer-events:none;mix-blend-mode:multiply;background:radial-gradient(75% 85% at 54% 0,rgb(255 255 255/.5),transparent) #fff;transition:background-color .9s}
+.ao-mau canvas{width:100%;aspect-ratio:3/2;height:auto;border-radius:.4rem;background:var(--sau);transition:scale .25s}.ao-mau button:hover canvas{scale:1.03}.ao-mau .nhat{font-weight:400}
+.ao-den{display:grid;grid-template-columns:repeat(3,1fr);margin-top:1.1rem;border:2px solid var(--nau);border-radius:.5rem;overflow:hidden}.ao-den button{font:600 1.0625rem/1.3 Josefin,sans-serif;color:var(--nau);background:none;border:0;min-height:2.75rem;padding:.35rem .25rem .15rem;cursor:pointer}.ao-den [aria-pressed=true]{background:var(--nau);color:var(--kem)}.ao-den button:focus-visible{outline-offset:-4px}
+.cay-ao{position:absolute;padding:0;border:0;background:none;cursor:grab;touch-action:none;translate:-50% 0}
+.cay-ao:active{cursor:grabbing}/* Vòng sáng dưới gốc và thanh sửa cây cho biết cây nào đang được chọn. */.cay-ao:focus-visible{outline:0}
+.ao-sua{position:absolute;z-index:400;left:50%;top:8%;translate:-50% 0;display:flex;align-items:center;max-width:calc(100% - 1rem);background:var(--kem);border-radius:.5rem;padding:.25rem;box-shadow:0 .5rem 1.5rem rgb(4 40 48/.35);cursor:default;white-space:nowrap}
+.ao-sua strong{padding:.25rem .8rem 0}.ao-sua button{font:600 1.0625rem/1.4 Josefin,sans-serif;color:var(--nau);background:none;border:0;border-radius:.35rem;min-height:2.75rem;padding:.35rem .8rem .15rem;cursor:pointer}.ao-sua button:hover{background:var(--nuoc)}.ao-sua [data-sua=nho-cay]{color:var(--do)}
+.chon.nho{font-size:1.0625rem;padding:.6rem .9rem .4rem}
+.ao-mua{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.5rem}.ao-tong{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem}
+.ao-phu{display:grid;gap:1rem}.ao-cuoi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 1.5rem}
+.ao-nhac{background:var(--nuoc);border-radius:.5rem;padding:.9rem 1.2rem .7rem}.ao-nhac.can-than{background:#f6dccb}
+.ao-nhac button,#bao button{font:inherit;color:var(--do);background:none;border:0;padding:.3rem 0;text-decoration:underline;cursor:pointer}
+#bao{flex-basis:100%}#bao:empty{display:none}
+.ao-gui{background:var(--nuoc);border-radius:.5rem;padding:1rem 1.2rem}.ao-gui p{margin-bottom:.6rem}
+.ao-ds{list-style:none;padding:0}.ao-ds li{display:flex;align-items:center;gap:.9rem;padding:.6rem 0;border-top:1px solid rgb(58 29 20/.2);line-height:1.35}
+.ao-ds img{width:3.75rem;height:3.5rem;object-fit:contain;flex:none}.ao-ds li>div:nth-child(2){flex:1;min-width:0}.ao-ds .nhat{font-size:1.0625rem}.ao-ds .dem-so{gap:.2rem;flex:none;flex-wrap:nowrap}.ao-ds output{min-width:1.9rem;font-size:1.35rem}
+.ao-ds .tron{width:2.75rem;height:2.75rem}.tron:not(:disabled):hover{background:var(--nau);color:var(--kem)}.tron:disabled{opacity:.35;cursor:default}
+.lien-chu{display:inline-block}.ao-lit{display:block}.ao-lit-chu{display:flex;align-items:baseline;gap:.75rem}.ao-lit output{font-weight:700;font-size:1.35rem}
+.ao-chon-nen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.ao-chon-nen button{font:600 1rem/1.25 Josefin,sans-serif;color:var(--nau);background:none;border:0;padding:0;cursor:pointer;display:grid;gap:.45rem;align-content:start;text-align:center}
+.ao-chon-nen img{width:100%;height:4rem;object-fit:cover;object-position:50% 92%;border-radius:.4rem;outline:2px solid transparent;outline-offset:2px}.ao-chon-nen [aria-pressed=true] img{outline-color:var(--do)}
+@media(max-width:999px){.ao{grid-template-columns:minmax(0,1fr)}.ao-trai{top:0;z-index:5;margin-inline:calc(var(--le)*-1)}.ao-be{padding-bottom:.35rem}.ao-be::before{inset-inline:0;height:.35rem}.ao-ho{border-radius:0;aspect-ratio:auto;height:min(72vw,46vh)}
+.ao>.ao-mua{position:sticky;bottom:0;z-index:6;background:var(--kem);margin-inline:calc(var(--le)*-1);padding:.7rem var(--le) calc(.7rem + env(safe-area-inset-bottom));border-top:1px solid rgb(58 29 20/.25)}}
+@media(max-width:599px){.ao-ds li{gap:.6rem}.ao-ds strong{font-size:1rem}.ao-ds img{width:3rem;height:3rem}.ao-ds li>div{font-size:1.0625rem}.ao-ds .nhat{font-size:1rem}.ao-ds .dem-so{gap:0}.ao-mua .btn{flex:none}.ao-mua{column-gap:.75rem}.ao-sua strong{display:none}.ao-sua button{padding-inline:.65rem;font-size:1rem}.ao-mua .btn{padding:.85rem .9rem .65rem;font-size:1.0625rem}.ao-tong{display:grid;line-height:1.3}.ao-tong .tien{font-size:1.5rem}.ao-tong .nhat{font-size:1rem}.ao-mua{flex-wrap:nowrap}.ao>.ao-mua:has(#bao:not(:empty)){flex-wrap:wrap}}
+</style>
+<script>
+import { moHo } from '../lib/ho';
+import { lay, dat, vnd } from '../lib/gio';
+import { chuanHoa, maHoa, giaiMa, gom, loiNhac, datCay, daiHo, tran, TOI_DA, type Hang, type HoAo, type Cay } from '../lib/ho-ao';
+import { choCay, tuCho, veCay, bongCay, bongCa, moSang, veMau } from '../lib/canh';
+const $ = (i: string) => document.getElementById(i)!, el = $('ao'), hang: Hang = JSON.parse(el.dataset.hang!), KHOA = 'thuthuy-ho';
+const khung = document.querySelector<HTMLElement>('.ao-ho')!, vuon = $('vuon'), lit = $('lit') as HTMLInputElement;
+const c = (loai: string, x: number, y: number, s = 1, f = false): Cay => ({ id: `cay-${loai}@khom`, x, y, s, f });
+const MAU: Record<string, HoAo> = {
+  neon: { lit: 60, nen: 'cat', ca: { 'ca-neon-xanh@con': 12 }, cay: [c('rotala-do', 6, 27, 1.35), c('rotala-do', 34, 33, 1.1, true), c('cryptocoryne', 92, 25, 1.3), c('anubias', 21, 13, 0.95), c('tran-chau-monte-carlo', 77, 9, 0.9), c('tran-chau-monte-carlo', 3, 4, 0.75, true)] },
+  thanTien: { lit: 150, nen: 'dat', ca: { 'ca-than-tien@10cm': 2, 'ca-than-tien@7cm': 1 }, cay: [c('cryptocoryne', 4, 30, 1.6), c('cryptocoryne', 24, 33, 1.5, true), c('cryptocoryne', 96, 28, 1.6, true), c('anubias', 14, 16, 1.4), c('anubias', 84, 14, 1.4, true), c('anubias', 36, 20, 1.1)] },
+  rotala: { lit: 100, nen: 'dat', ca: { 'ca-neon-xanh@con': 20 }, cay: [c('rotala-do', 2, 32, 1.6), c('rotala-do', 22, 34, 1.5, true), c('rotala-do', 78, 34, 1.4), c('rotala-do', 98, 31, 1.6, true), c('tran-chau-monte-carlo', 8, 14, 1.2), c('tran-chau-monte-carlo', 28, 18, 1), c('tran-chau-monte-carlo', 92, 13, 1.2, true), c('tran-chau-monte-carlo', 72, 19, 0.95)] },
+};
+const layMau = (k: string) => chuanHoa(structuredClone(MAU[k]), hang)!, mau = () => layMau('neon');
+const cuaToi = () => { try { return chuanHoa(JSON.parse(localStorage.getItem(KHOA) || 'null'), hang); } catch { return null; } };
+const docLink = () => (location.hash.startsWith('#ho=') ? giaiMa(location.hash.slice(4), hang) : null);
+let gui = docLink(), h: HoAo = gui ?? cuaToi() ?? mau(), chon: Cay | null = null;
+
+const luu = () => { if (!gui) try { localStorage.setItem(KHOA, JSON.stringify(h)); } catch { /* trình duyệt chặn lưu trữ */ } };
+const bao = (chu: string, nut?: [string, () => void], link?: [string, string]) => {
+  $('bao').replaceChildren(chu);
+  if (nut) { const b = document.createElement('button'); b.type = 'button'; b.textContent = nut[0]; b.onclick = nut[1]; $('bao').append(' ', b); }
+  if (link) { const a = document.createElement('a'); a.textContent = link[0]; a.href = link[1]; $('bao').append(' ', a); }
+};
+// Điện thoại: hồ dính phía trên, thanh mua dính phía dưới, phần còn lại cuộn ở giữa.
+const hep = matchMedia('(max-width:999px)'), trai = document.querySelector('.ao-trai')!;
+const xepKhung = () => { if (hep.matches) { $('phai').append($('phu')); el.append($('mua')); } else trai.append($('mua'), $('phu')); };
+hep.addEventListener('change', xepKhung); xepKhung();
+const dan: string[] = JSON.parse(el.dataset.dan!), rong = (c: Cay) => hang[c.id].cm / daiHo(h.lit) * 1.08;
+const nodes = new Map<Cay, HTMLButtonElement>(), song = new Map<Cay, { pha: number; tu: number }>(), anh = new Map<string, HTMLImageElement>();
+const anhCua = (id: string) => { let i = anh.get(id); if (!i) { i = new Image(); i.onload = () => ho.ve(); i.src = hang[id].anh; anh.set(id, i); } return i; };
+const tinh = matchMedia('(prefers-reduced-motion: reduce)'), sang = moSang($('sang') as HTMLCanvasElement);
+let luc = 0;
+const ho = moHo(document.querySelector('canvas[data-canh="ao"]')!, {
+  dan, count: () => h.ca, area: [0.13, 0.2, 0.87, 0.72], greet: true, hut: 0.35, matNuoc: 0.06, bubbles: [0.12, 0.88], motes: 26,
+  size: (k: string, w: number) => Math.max(24, w * (hang[k]?.cm ?? 5) / daiHo(h.lit) * 1.15),
+  duoi: (g: CanvasRenderingContext2D, W: number, H: number, t: number, ca: { x: number; dai: number; sau: number; a: number }[]) => {
+    luc = t; if (h.nen !== 'rung') sang?.(t, h.nen === 'dat' ? 0.2 : 0.42);
+    ca.forEach((f) => bongCa(g, W, H, f.x, f.dai, f.sau, f.a));
+    [...h.cay].sort((a, b) => b.y - a.y).forEach((c) => { if (anhCua(c.id).naturalWidth) bongCay(g, W, H, choCay(c, rong(c)), c === chon); });
+  },
+  vat: () => h.cay.filter((c) => anhCua(c.id).naturalWidth).map((c) => ({ sau: c.y / TOI_DA.y, ve: (g: CanvasRenderingContext2D, W: number, H: number, t: number) => {
+    const s = song.get(c)!, n = tinh.matches ? 1 : Math.min(1, (performance.now() - s.tu) / 450);
+    veCay(g, W, H, anhCua(c.id), choCay(c, rong(c)), c.y / TOI_DA.y, c.f, tinh.matches ? 0 : t, s.pha, 1 - 0.6 * (1 - n) ** 3);
+  } })),
+});
+
+// Cây vẽ trên canvas; nút trong suốt nằm đúng chỗ cây để kéo, chọn và dùng bàn phím.
+const xep = (c: Cay) => {
+  const b = nodes.get(c)!, k = choCay(c, rong(c)), i = anhCua(c.id);
+  b.style.left = k.x * 100 + '%'; b.style.bottom = k.day * 100 + '%'; b.style.width = k.w * 100 + '%';
+  b.style.aspectRatio = i.naturalWidth ? `${i.naturalWidth}/${i.naturalHeight}` : '1'; b.style.zIndex = String(100 - Math.round(c.y));
+  b.setAttribute('aria-pressed', String(c === chon)); ho.ve();
+};
+const taoCay = (c: Cay, moi: boolean) => {
+  const b = document.createElement('button'), i = anhCua(c.id);
+  b.type = 'button'; b.className = 'cay-ao'; b.setAttribute('aria-label', hang[c.id].ten + ', dùng phím mũi tên để dời');
+  song.set(c, { pha: Math.random() * 6, tu: moi ? performance.now() : 0 }); if (!i.naturalWidth) i.addEventListener('load', () => nodes.has(c) && xep(c), { once: true });
+  let keo: { c: Cay; px: number; py: number; x: number; y: number; dich: boolean } | null = null;
+  // Cây đang chọn nằm khuất sau cây khác vẫn kéo được; chạm nhẹ thì chọn cây vừa chạm.
+  b.onpointerdown = (e) => {
+    if (e.button) return;
+    const o = chon && chon !== c ? nodes.get(chon)!.getBoundingClientRect() : null;
+    const k = o && e.clientX > o.left && e.clientX < o.right && e.clientY > o.top && e.clientY < o.bottom ? chon! : c;
+    e.preventDefault(); b.setPointerCapture(e.pointerId);
+    keo = { c: k, px: e.clientX, py: e.clientY, ...(({ x, day }) => ({ x, y: day }))(choCay(k, rong(k))), dich: false };
+  };
+  b.onpointermove = (e) => {
+    if (!keo) return;
+    const r = khung.getBoundingClientRect(), dx = e.clientX - keo.px, dy = e.clientY - keo.py, k = keo.c;
+    if (!keo.dich) { if (Math.hypot(dx, dy) < 5) return; keo.dich = true; chonCay(k); }
+    const v = tuCho(keo.x + dx / r.width, keo.y - dy / r.height, k.s, rong(k));
+    Object.assign(k, datCay(k.id, v.x, v.y, k.s, k.f)); xep(k);
+  };
+  b.onpointerup = () => { if (!keo) return; if (keo.dich) luu(); else { chonCay(c); b.focus({ preventScroll: true }); } keo = null; };
+  b.onpointercancel = () => { if (keo?.dich) luu(); keo = null; };
+  b.onfocus = () => { if (chon !== c) chonCay(c); };
+  b.onkeydown = (e) => {
+    const d = ({ ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, 2], ArrowDown: [0, -2] } as Record<string, number[]>)[e.key];
+    if (d) { e.preventDefault(); Object.assign(c, datCay(c.id, c.x + d[0], c.y + d[1], c.s, c.f)); xep(c); luu(); }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); nho(c); }
+  };
+  nodes.set(c, b); vuon.append(b); xep(c);
+};
+const chonCay = (c: Cay | null) => { const cu = chon; chon = c; if (cu && nodes.has(cu)) xep(cu); if (c) xep(c); $('sua').hidden = !c; ho.ve(); if (c) $('sua-ten').textContent = hang[c.id].ten; };
+const nho = (c: Cay) => { h.cay = h.cay.filter((x) => x !== c); nodes.get(c)?.remove(); nodes.delete(c); song.delete(c); if (chon === c) chonCay(null); ve(); luu(); };
+
+const ve = (roi = true) => {
+  const g = gom(h), n = loiNhac(h, hang);
+  document.querySelectorAll<HTMLElement>('.ao-ds li').forEach((li) => {
+    const id = li.dataset.id!, m = hang[id], so = g[id] ?? 0, [bot, tang] = li.querySelectorAll('button');
+    li.querySelector('output')!.textContent = String(so); bot.disabled = !so;
+    tang.disabled = !m.con || (m.loai === 'cay' ? h.cay.length >= TOI_DA.cay : so >= tran(m));
+  });
+  $('nhac').classList.toggle('can-than', !n.tot); $('nhac').replaceChildren(...n.chu.map((t) => { const p = document.createElement('p'); p.textContent = t; return p; }));
+  if (n.can) { const b = document.createElement('button'); b.type = 'button'; b.textContent = `Đổi sang hồ ${n.can} lít`; b.onclick = () => doiLit(n.can!); $('nhac').append(b); }
+  const mua = Object.entries(g).filter(([id]) => hang[id].con);
+  $('tong').textContent = vnd(mua.reduce((t, [id, k]) => t + hang[id].gia * k, 0)); ($('vao-tui') as HTMLButtonElement).disabled = !mua.length;
+  const soCa = Object.values(h.ca).reduce((t, k) => t + k, 0);
+  $('dem-mon').textContent = [soCa && `${soCa} con cá`, h.cay.length && `${h.cay.length} cây`].filter(Boolean).join(', ');
+  $('lit-chu').textContent = h.lit + ' lít'; $('dai-chu').textContent = `dài khoảng ${Math.round(daiHo(h.lit) / 5) * 5} cm`; lit.value = String(h.lit);
+  document.querySelectorAll<HTMLElement>('[data-nen]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nen === h.nen)));
+  document.querySelectorAll<HTMLElement>('[data-canh-nen]').forEach((b) => { b.hidden = b.dataset.canhNen !== h.nen; }); $('sang').hidden = h.nen === 'rung'; $('duoc-gui').hidden = !gui;
+  ho.sync(roi); ho.ve();
+};
+const dung = () => { chonCay(null); nodes.forEach((b) => b.remove()); nodes.clear(); song.clear(); h.cay.forEach((c) => taoCay(c, false)); ve(false); };
+const them = (id: string) => {
+  const m = hang[id]; if (!m?.con) return;
+  if (m.loai === 'ca') h.ca[id] = Math.min(tran(m), (h.ca[id] ?? 0) + 1);
+  else {
+    if (h.cay.length >= TOI_DA.cay) return;
+    // Trồng vào chỗ thưa nhất.
+    let tot = { x: 50, y: 8, d: -1 };
+    for (let i = 0; i < 40; i++) { const x = Math.random() * 100, y = 2 + Math.random() * 30, d = Math.min(99, ...h.cay.map((c) => Math.hypot(c.x - x, (c.y - y) * 1.5))); if (d > tot.d) tot = { x, y, d }; }
+    const c = datCay(id, tot.x, tot.y); h.cay.push(c); taoCay(c, true); chonCay(c);
+  }
+  ve(); luu();
+};
+document.querySelectorAll<HTMLElement>('[data-buoc]').forEach((b) => b.addEventListener('click', () => {
+  const id = b.closest<HTMLElement>('li')!.dataset.id!;
+  if (b.dataset.buoc === '1') return them(id);
+  if (hang[id].loai === 'cay') { const c = h.cay.findLast((x) => x.id === id); if (c) nho(c); return; }
+  if ((h.ca[id] ?? 0) > 1) h.ca[id]--; else delete h.ca[id];
+  ve(); luu();
+}));
+$('sua').addEventListener('click', (e) => {
+  const k = (e.target as HTMLElement).dataset.sua, c = chon; if (!k || !c) return;
+  if (k === 'nho-cay') return nho(c);
+  Object.assign(c, datCay(c.id, c.x, c.y, c.s + (k === 'to' ? 0.15 : k === 'nho' ? -0.15 : 0), k === 'lat' ? !c.f : c.f)); xep(c); luu();
+});
+khung.addEventListener('click', (e) => { if (!(e.target as Element).closest('.cay-ao,.ao-sua')) chonCay(null); });
+const doiLit = (n: number) => { h.lit = n; h.cay.forEach(xep); ve(); luu(); };
+lit.addEventListener('input', () => doiLit(Number(lit.value)));
+document.querySelectorAll<HTMLElement>('[data-nen]').forEach((b) => b.addEventListener('click', () => { h.nen = b.dataset.nen as HoAo['nen']; ve(); luu(); }));
+$('vao-tui').addEventListener('click', () => {
+  // Lấy số lớn hơn, để bấm hai lần không bị nhân đôi.
+  const g = lay(); for (const [id, n] of Object.entries(gom(h))) if (hang[id].con) dat(id, Math.max(n, g[id] ?? 0));
+  bao('Đã cho cả hồ vào túi.', undefined, ['Xem túi cá', '/tui-ca/']);
+});
+const doiHo = (moi: HoAo, chu: string) => {
+  const cu = h; gui = null; if (location.hash) history.replaceState(null, '', '/ho-ao/'); h = moi; dung(); luu();
+  bao(chu, ['Hoàn tác', () => { h = cu; dung(); luu(); bao('Đã trả lại hồ cũ.'); }]);
+};
+const taiAnh = (src: string) => new Promise<HTMLImageElement>((ok, loi) => { const i = new Image(); i.onload = () => ok(i); i.onerror = loi; i.src = src; });
+document.querySelectorAll<HTMLElement>('[data-mau]').forEach(async (b) => {
+  const m = layMau(b.dataset.mau!), ten = b.querySelector('span')!.firstChild!.textContent!;
+  b.querySelector('.nhat')!.textContent = vnd(Object.entries(gom(m)).reduce((t, [id, k]) => t + hang[id].gia * k, 0));
+  b.addEventListener('click', () => doiHo(layMau(b.dataset.mau!), `Đã dựng hồ mẫu ${ten}.`));
+  try {
+    const nen = await taiAnh(document.querySelector<HTMLImageElement>(`[data-nen="${m.nen}"] img`)!.src);
+    const cay = await Promise.all(m.cay.map(async (k) => ({ c: k, rong: hang[k.id].cm / daiHo(m.lit) * 1.08, im: await taiAnh(hang[k.id].anh) })));
+    const ca = await Promise.all(Object.entries(m.ca).flatMap(([id, n]) => Array.from({ length: n }, async () => ({ im: await taiAnh(hang[id].anh), dai: hang[id].cm / daiHo(m.lit) * 1.15 }))));
+    veMau(b.querySelector('canvas')!, nen, cay, ca);
+  } catch { /* thiếu ảnh thì nút vẫn bấm được */ }
+});
+const DEN: Record<string, string> = { ngay: '#ffffff', chieu: '#e8a272', dem: '#5672ad' };
+let den = 'ngay';
+document.querySelectorAll<HTMLElement>('[data-den]').forEach((b) => b.addEventListener('click', () => {
+  den = b.dataset.den!; $('den').style.backgroundColor = DEN[den];
+  document.querySelectorAll<HTMLElement>('[data-den]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+/** Ghép các lớp đang hiện trên màn hình thành một tấm ảnh có tên tiệm. */
+const chupHo = async () => {
+  chonCay(null); await new Promise((r) => setTimeout(r, 120)); await document.fonts.load('700 60px Charm', 'Thu Thủy');
+  const cv = document.querySelector<HTMLCanvasElement>('canvas[data-canh="ao"]')!, W = 1500, H = Math.round(W * cv.clientHeight / cv.clientWidth), chan = 130;
+  const a = document.createElement('canvas'), g = a.getContext('2d')!; a.width = W; a.height = H + chan;
+  const im = document.querySelector<HTMLImageElement>('.ao-nen:not([hidden]) img')!, iw = im.naturalWidth, ih = im.naturalHeight;
+  if (h.nen === 'rung') { const k = Math.max(W / iw, H / ih); g.drawImage(im, (iw - W / k) * 0.58, (ih - H / k) / 2, W / k, H / k, 0, 0, W, H); } else g.drawImage(im, 0, 0, W, H);
+  if (sang && h.nen !== 'rung') { sang(luc, h.nen === 'dat' ? 0.2 : 0.42); g.drawImage($('sang') as HTMLCanvasElement, 0, 0, W, H); }
+  g.drawImage(cv, 0, 0, W, H);
+  if (den !== 'ngay') {
+    const l = document.createElement('canvas'), q = l.getContext('2d')!; l.width = W; l.height = H; q.fillStyle = DEN[den]; q.fillRect(0, 0, W, H);
+    q.translate(W * 0.54, 0); q.scale(W * 0.75, H * 0.85); const m = q.createRadialGradient(0, 0, 0, 0, 0, 1); m.addColorStop(0, 'rgba(255,255,255,.5)'); m.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = m; q.fillRect(-1, 0, 2, 1);
+    g.globalCompositeOperation = 'multiply'; g.drawImage(l, 0, 0); g.globalCompositeOperation = 'source-over';
+  }
+  g.fillStyle = '#f6f3e9'; g.fillRect(0, H, W, chan); g.fillStyle = '#3a1d14'; g.textBaseline = 'middle'; g.font = '700 60px Charm'; g.fillText('Thu Thủy', 48, H + chan / 2);
+  g.font = '400 32px Josefin'; g.textAlign = 'right'; g.fillText([`Hồ ${h.lit} lít`, $('dem-mon').textContent].filter(Boolean).join(', '), W - 48, H + chan / 2 + 6);
+  return new Promise<Blob>((ok, loi) => a.toBlob((b) => (b ? ok(b) : loi()), 'image/jpeg', 0.92));
+};
+$('luu-anh').addEventListener('click', async () => {
+  try {
+    const tep = new File([await chupHo()], 'ho-thu-thuy.jpg', { type: 'image/jpeg' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [tep] })) { await navigator.share({ files: [tep] }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(tep); a.download = tep.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); bao('Đã lưu ảnh hồ vào máy.');
+  } catch (e) { if ((e as Error)?.name !== 'AbortError') bao('Chưa lưu được ảnh, bạn thử lại nhé.'); }
+});
+$('link').addEventListener('click', async () => {
+  const u = `${location.origin}/ho-ao/#ho=${maHoa(h)}`;
+  try { await navigator.clipboard.writeText(u); bao('Đã chép link. Gửi cho ai thì người đó mở ra đúng hồ này.'); } catch { bao('Trình duyệt không cho chép.', undefined, ['Mở link hồ rồi chép trên thanh địa chỉ', u]); }
+});
+$('don').addEventListener('click', () => {
+  const cu = h; h = { ...h, ca: {}, cay: [] }; dung(); luu();
+  bao('Đã dọn hồ.', ['Hoàn tác', () => { h = cu; dung(); luu(); bao('Đã trả lại hồ cũ.'); }]);
+});
+const boLink = () => { gui = null; history.replaceState(null, '', '/ho-ao/'); };
+$('giu').addEventListener('click', () => { boLink(); luu(); ve(); bao('Đã giữ làm hồ của bạn.'); });
+$('ve-toi').addEventListener('click', () => { boLink(); h = cuaToi() ?? mau(); dung(); });
+addEventListener('hashchange', () => { const x = docLink(); if (x) { gui = x; h = x; dung(); } });
+dung();
+const moi = new URLSearchParams(location.search).get('them');
+if (moi && Object.hasOwn(hang, moi)) { them(moi); history.replaceState(null, '', '/ho-ao/' + location.hash); }
+</script>

@@ -1,0 +1,11 @@
+---
+import { getCollection } from 'astro:content';
+import Khung from '../../layouts/Khung.astro';
+import { tuyet } from '../../lib/seo';
+const bai = (await getCollection('camNang')).sort((a, b) => +b.data.ngay - +a.data.ngay);
+const moTa = 'Hướng dẫn nuôi cá cảnh và trồng cây thủy sinh: thả cá mới về, tính số cá theo số lít, chọn cá nuôi chung và cây dễ trồng.';
+const ld = [{ '@type': 'CollectionPage', name: 'Cẩm nang nuôi cá cảnh', url: tuyet('/cam-nang/', Astro.site), mainEntity: { '@type': 'ItemList', itemListElement: bai.map((b, i) => ({ '@type': 'ListItem', position: i + 1, url: tuyet(`/cam-nang/${b.id}/`, Astro.site), name: b.data.tieuDe })) } }];
+---
+<Khung title="Cẩm nang nuôi cá cảnh, cây thủy sinh" moTa={moTa} vet={[['Cẩm nang', '/cam-nang/']]} ld={ld}>
+<div class="khung" style="padding-block:1rem var(--khoang);display:grid;gap:2.5rem"><h1>Cẩm nang nuôi cá</h1><ul class="cn">{bai.map((b) => <li><a href={`/cam-nang/${b.id}/`}><h2>{b.data.tieuDe}</h2><p>{b.data.moTa}</p></a></li>)}</ul></div>
+</Khung>

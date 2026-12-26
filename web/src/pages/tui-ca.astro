@@ -1,0 +1,79 @@
+---
+import { getImage } from 'astro:assets';
+import Khung from '../layouts/Khung.astro';
+import Ho from '../components/Ho.astro';
+import { sanPham, duong } from '../data/san-pham';
+const hang: Record<string, object> = {};
+for (const p of sanPham) {
+  const anh = (await getImage({ src: p.anh, width: 400, format: 'webp' })).src;
+  for (const k of p.co) hang[`${p.slug}@${k.id}`] = { ten: p.co.length > 1 ? `${p.ten} ${k.ten}` : p.ten, gia: k.gia, donVi: p.donVi, url: duong(p), anh, kieu: p.slug === 'ca-neon-xanh' ? 'neon' : p.loai === 'ca' ? 'angel' : 'cay' };
+}
+---
+<Khung title="Túi cá của bạn" moTa="Xem lại cá và cây đã chọn rồi đặt mang về." noindex lop="trang-tui">
+<div class="khung tui">
+<div class="tui-trai"><div class="bao">
+<Ho canh="tui" loai={['neon', 'angel']} nenTrong><div class="bao-cay" id="bao-cay" aria-hidden="true"></div></Ho>
+<svg viewBox="0 0 370 500" aria-hidden="true"><path d="M168 78C150 120 60 128 28 190C12 224 16 330 18 410C20 468 60 490 185 490C310 490 350 468 352 410C354 330 358 224 342 190C310 128 220 120 202 78" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-width="3"/><path d="M168 78C160 50 140 34 128 14C160 24 172 8 185 20C198 8 212 24 242 14C230 34 210 50 202 78Z" fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M160 74C172 84 198 84 210 74M161 82C174 92 196 92 209 82" fill="none" stroke="#a8321f" stroke-width="6" stroke-linecap="round"/><path d="M44 216C34 262 36 330 40 384M60 176C76 160 100 150 116 142" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-opacity=".75"/></svg>
+</div></div>
+<div class="tui-phai" id="tui" data-hang={JSON.stringify(hang)}>
+<h1 id="tieu-de">Túi cá của bạn</h1>
+<div id="trong" hidden><p style="margin-bottom:1.5rem">Chưa có con cá nào trong túi.</p><a class="btn" href="/cua-hang/">Chọn cá cho hồ</a></div>
+<div id="co-hang" hidden style="display:grid;gap:2rem">
+<div><div id="dong"></div><div class="tong"><span>Tạm tính, chưa gồm phí giao</span><strong id="tong" aria-live="polite"></strong></div></div>
+<form class="dat" id="dat">
+<label>Tên người nhận<input required name="ten" maxlength="80" autocomplete="name"></label>
+<label>Số điện thoại<input required name="sdt" type="tel" inputmode="tel" pattern="[0-9+ .\-]{9,16}" title="Số điện thoại từ 9 đến 12 số" autocomplete="tel"></label>
+<label class="rong">Địa chỉ giao<input required name="diaChi" maxlength="250" autocomplete="street-address"></label>
+<label class="rong">Ghi chú, nếu có<textarea name="ghiChu" rows="2" maxlength="500"></textarea></label>
+<p class="loi rong" id="loi" role="alert" hidden></p>
+<button class="btn" type="submit">Đặt mang về</button>
+</form></div>
+<div id="xong" hidden><p style="max-width:32rem">Đã nhận đơn <strong id="ma"></strong>. Trong lúc chờ, bạn tắt đèn hồ và chuẩn bị sẵn một cái vợt mềm.</p><p style="margin-top:1rem"><a href="/cam-nang/cach-tha-ca-moi-ve/">Xem cách thả cá mới về</a></p></div>
+</div></div>
+</Khung>
+<template id="mau"><div class="dong"><img alt="" width="72" height="64"><div><a></a><br><span class="nhat"></span></div><div class="dem-so" style="gap:.25rem"><button type="button" class="tron">−</button><output></output><button type="button" class="tron">+</button></div><span class="sum"></span></div></template>
+<script>
+import { moHo } from '../lib/ho';
+import { lay, dat, xoaHet, vnd } from '../lib/gio';
+interface H { ten: string; gia: number; donVi: string; url: string; anh: string; kieu: string }
+const $ = (i: string) => document.getElementById(i)!, hang: Record<string, H> = JSON.parse($('tui').dataset.hang!);
+const mau = $('mau') as HTMLTemplateElement;
+let xong = false, giu = lay();
+const mon = () => Object.entries(xong ? giu : lay()).filter(([id]) => hang[id]);
+const dem = (k: string) => mon().reduce((t, [id, n]) => t + (hang[id].kieu === k ? n : 0), 0);
+const ho = moHo(document.querySelector('canvas[data-canh="tui"]')!, { count: () => ({ neon: Math.min(30, dem('neon')), angel: Math.min(8, dem('angel')) }), size: (k: string, w: number) => w * (k === 'neon' ? 0.17 : 0.34), area: [0.16, 0.12, 0.84, 0.72], bubbles: [0.5], motes: 14 });
+const ve = () => {
+  const ds = mon();
+  $('trong').hidden = xong || ds.length > 0; $('co-hang').hidden = xong || !ds.length; $('xong').hidden = !xong;
+  $('tieu-de').textContent = xong ? 'Cá sắp về nhà' : ds.length ? 'Túi cá của bạn' : 'Túi đang trống';
+  $('tong').textContent = vnd(ds.reduce((t, [id, n]) => t + hang[id].gia * n, 0));
+  const dang = document.activeElement?.getAttribute('aria-label');
+  $('dong').replaceChildren(...ds.map(([id, n]) => {
+    const h = hang[id], e = (mau.content.cloneNode(true) as DocumentFragment).firstElementChild!, [bot, tang] = e.querySelectorAll('button');
+    e.querySelector('img')!.src = h.anh;
+    const a = e.querySelector('a')!; a.textContent = h.ten; a.href = h.url;
+    e.querySelector('.nhat')!.textContent = `${vnd(h.gia)} một ${h.donVi}`; e.querySelector('output')!.textContent = String(n); e.querySelector('.sum')!.textContent = vnd(h.gia * n);
+    bot.setAttribute('aria-label', 'Bớt ' + h.ten); tang.setAttribute('aria-label', 'Thêm ' + h.ten);
+    bot.onclick = () => dat(id, n - 1); tang.onclick = () => dat(id, n + 1);
+    return e;
+  }));
+  if (dang) document.querySelector<HTMLElement>(`#dong [aria-label="${CSS.escape(dang)}"]`)?.focus();
+  $('bao-cay').replaceChildren(...[...new Set(ds.filter(([id]) => hang[id].kieu === 'cay').map(([id]) => hang[id].anh))].slice(0, 3).map((s) => { const i = new Image(); i.src = s; i.alt = ''; i.className = 'dua'; return i; }));
+  ho.sync();
+};
+addEventListener('gio', ve); addEventListener('storage', ve); addEventListener('pageshow', ve);
+($('dat') as HTMLFormElement).addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target as HTMLFormElement, nut = f.querySelector<HTMLButtonElement>('.btn')!;
+  nut.disabled = true; $('loi').hidden = true;
+  try {
+    const r = await fetch('/api/dat-hang', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...Object.fromEntries(new FormData(f)), mon: mon().map(([id, n]) => ({ id, n })) }) });
+    const kq = await r.json();
+    if (!r.ok) throw new Error(kq.loi);
+    $('ma').textContent = kq.ma; giu = lay(); xong = true; xoaHet(); f.reset(); scrollTo({ top: 0 });
+  } catch (l) {
+    $('loi').textContent = l instanceof Error && l.message && !(l instanceof TypeError || l instanceof SyntaxError) ? l.message : 'Chưa gửi được đơn. Bạn thử lại sau ít phút nhé.'; $('loi').hidden = false;
+  } finally { nut.disabled = false; }
+});
+ve();
+</script>

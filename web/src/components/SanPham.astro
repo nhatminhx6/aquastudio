@@ -1,0 +1,71 @@
+---
+import { Picture, getImage } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import Khung from '../layouts/Khung.astro';
+import Ho from './Ho.astro';
+import The from './The.astro';
+import { sanPhamLd, hoiDap } from '../lib/seo';
+import { duong, tim, vnd, type SanPham } from '../data/san-pham';
+interface Props { p: SanPham }
+const { p } = Astro.props;
+const ca = p.loai === 'ca', neon = p.slug === 'ca-neon-xanh', macDinh = Math.min(1, p.co.length - 1), soDau = neon ? 8 : ca ? 2 : 1;
+const lon = await getImage({ src: p.anh, width: Math.min(1200, p.anh.width), format: 'webp' });
+const og = `/og/${p.slug}.jpg`;
+const bai = (await getCollection('camNang')).filter((b) => b.data.sanPham.includes(p.slug));
+const muc: [string, string] = ca ? ['Cá cảnh', '/ca-canh/'] : ['Cây thủy sinh', '/cay-thuy-sinh/'];
+const pt = (v: number, t: { min: number; max: number }) => ((v - t.min) / (t.max - t.min) * 100).toFixed(1) + '%';
+const so = (n: number) => String(n).replace('.', ',');
+---
+<Khung title={p.title} moTa={p.moTa} anhOg={og} altOg={p.alt} vet={[muc, [p.ten, duong(p)]]} ld={[sanPhamLd(p, [lon.src, og], Astro.site), hoiDap(p.hoi)]}>
+<section class="sp">
+{ca ? <Ho class="sp-anh" canh="chi-tiet" loai={[neon ? 'neon' : 'angel']} sp={p} uuTien viTri="78% 50%" sizes="100vw" />
+  : <div class="sp-anh sp-cay" style={`background:${p.nen}`}><Picture formats={['avif', 'webp']} quality={64} class="dua" src={p.anh} alt={p.alt} widths={[320, 480, 620]} sizes="(max-width: 700px) 90vw, 608px" loading="eager" fetchpriority="high" /></div>}
+<div class="sp-chu" id="sp" data-slug={p.slug} data-co={JSON.stringify(p.co)} data-chon={macDinh} data-so={soDau} data-loai={neon ? 'neon' : ca ? 'angel' : 'cay'}>
+<div><h1>{p.ten}</h1><p class="nhat"><i lang="la">{p.khoaHoc}</i></p></div>
+<p>{p.gioiThieu}</p>
+{p.co.length > 1 && <div class="nhom" role="group" aria-labelledby="co-nhan"><span id="co-nhan">Cỡ lúc mua</span><div class="hang">{p.co.map((k, i) => <button type="button" class="chon" data-i={i} aria-pressed={i === macDinh ? 'true' : 'false'}>{k.ten}</button>)}</div></div>}
+<div class="nhom" role="group" aria-labelledby="so-nhan"><span id="so-nhan">Số {p.donVi}</span><div class="dem-so"><button type="button" class="tron" id="bot" aria-label={`Bớt một ${p.donVi}`}>−</button><output id="so">{soDau}</output><button type="button" class="tron" id="tang" aria-label={`Thêm một ${p.donVi}`}>+</button><span class="nhat" id="can-lit"></span></div></div>
+<div class="mua"><span class="tien" id="tien">{vnd(p.co[macDinh].gia * soDau)}</span><button type="button" class="btn" id="mua" disabled={!p.conHang}>{p.conHang ? 'Cho vào túi' : 'Tạm hết'}</button></div>
+<p aria-live="polite" id="da-them" hidden>Đã cho vào túi. <a href="/tui-ca/">Xem túi cá</a></p>
+{p.conHang && <p><a id="thu" href={`/ho-ao/?them=${p.slug}@${p.co[macDinh].id}`} rel="nofollow">{ca ? 'Thả thử vào hồ ảo' : 'Trồng thử trong hồ ảo'}</a></p>}
+</div>
+</section>
+<div class="khung hai">
+<div class="bai">{p.muc.map((m) => <section><h2>{m.h}</h2>{m.p.map((t) => <p>{t}</p>)}</section>)}</div>
+<div>
+{p.thanhDo.length > 0 && <section style="margin-bottom:3rem"><h2 class="nho-hon">Nước nào thì cá khỏe</h2>{p.thanhDo.map((t) => <div class="do"><div><span>{t.ten}</span><strong>{so(t.tu)} đến {so(t.den)}{t.donVi}</strong></div><div class="do-thanh" aria-hidden="true"><i style={`left:${pt(t.tu, t)};width:${((t.den - t.tu) / (t.max - t.min) * 100).toFixed(1)}%`}></i></div><div aria-hidden="true"><span>{t.min}{t.donVi}</span><span>{t.max}{t.donVi}</span></div></div>)}</section>}
+<section><h2 class="nho-hon">Tóm tắt</h2><table style="margin-top:1.25rem"><tbody>{p.bang.map(([a, b]) => <tr><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody></table></section>
+</div>
+</div>
+<section class="hoi"><div class="khung"><h2>Hay được hỏi</h2><dl>{p.hoi.map((h) => <div class="len"><dt>{h.q}</dt><dd>{h.a}</dd></div>)}</dl></div></section>
+{bai.length > 0 && <section class="khung cn-khoi" style="padding-bottom:0"><h2>Đọc thêm trước khi mua</h2><ul class="cn">{bai.map((b) => <li><a href={`/cam-nang/${b.id}/`}><h3>{b.data.tieuDe}</h3><p>{b.data.moTa}</p></a></li>)}</ul></section>}
+<section class="khung lien"><h2>{ca ? 'Hợp với hồ này' : 'Trồng cùng'}</h2><ul class="gh">{p.lienQuan.map((s, i) => <The p={tim(s)} tieuDe="h3" i={i} />)}</ul></section>
+</Khung>
+<style is:global>.nho-hon{font-size:clamp(1.9rem,3.4vw,2.8rem)}</style>
+<script>
+import './The.client.ts';
+import { moHo } from '../lib/ho';
+import { them, vnd } from '../lib/gio';
+const el = document.getElementById('sp')!, $ = (i: string) => document.getElementById(i)!;
+const co: { id: string; gia: number }[] = JSON.parse(el.dataset.co!), loai = el.dataset.loai!, neon = loai === 'neon';
+let chon = Number(el.dataset.chon), so = Number(el.dataset.so), lon = 1;
+const hoiCo = new URLSearchParams(location.search).get('co'), tim = co.findIndex((c) => c.id === hoiCo);
+if (tim >= 0) chon = tim;
+const cv = document.querySelector<HTMLCanvasElement>('canvas[data-canh="chi-tiet"]');
+const ho = cv && moHo(cv, {
+  count: () => ({ [loai]: Math.min(neon ? 40 : 8, so) }),
+  size: (_: string, w: number) => { if (neon) return Math.max(54, Math.min(104, w * 0.12)); lon += ([0.62, 1, 1.4][chon] - lon) * 0.02; return Math.min(250, w * 0.3) * lon; },
+  area: [0.18, 0.2, 0.82, 0.78], greet: true, bubbles: [0.12, 0.9], motes: 40,
+});
+const ve = () => {
+  $('so').textContent = String(so); $('tien').textContent = vnd(co[chon].gia * so); $('thu')?.setAttribute('href', `/ho-ao/?them=${el.dataset.slug}@${co[chon].id}`);
+  if (loai !== 'cay') $('can-lit').textContent = `cần hồ từ ${neon ? Math.max(40, so * 5) : Math.max(100, so * 50)} lít`;
+  el.querySelectorAll('[data-i]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === chon)));
+  ho?.sync();
+};
+el.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => b.addEventListener('click', () => { chon = Number(b.dataset.i); ve(); }));
+$('bot').addEventListener('click', () => { so = Math.max(1, so - 1); ve(); });
+$('tang').addEventListener('click', () => { so = Math.min(99, so + 1); ve(); });
+$('mua').addEventListener('click', () => { them(`${el.dataset.slug}@${co[chon].id}`, so); $('da-them').hidden = false; });
+ve();
+</script>

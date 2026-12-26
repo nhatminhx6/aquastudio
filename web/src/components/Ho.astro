@@ -1,0 +1,19 @@
+---
+// Hồ cá: ảnh nền thật cho Google và người tắt JavaScript, canvas chạy phía trên.
+import { Picture, Image, getImage } from 'astro:assets';
+import nen from '../assets/ho-thuy-sinh.png';
+import neon from '../assets/ca-neon-xanh.png';
+import thanTien from '../assets/ca-than-tien.png';
+import type { SanPham } from '../data/san-pham';
+interface Props { canh: string; loai: ('neon' | 'angel')[]; sp?: SanPham; uuTien?: boolean; lopNen?: string; viTri?: string; sizes?: string; class?: string; alt?: string; nenTrong?: boolean; anhCa?: Record<string, string> }
+const { canh, loai, sp, uuTien, lopNen, viTri = '50% 50%', sizes = '100vw', class: lop, alt = '', nenTrong, anhCa } = Astro.props;
+const src: Record<string, string> = { ...anhCa };
+if (loai.includes('neon')) src.neon = (await getImage({ src: neon, width: 480, format: 'webp' })).src;
+if (loai.includes('angel')) src.angel = (await getImage({ src: thanTien, width: 640, format: 'webp' })).src;
+---
+<div class:list={['ho', { can: lopNen }, lop]}>
+{!nenTrong && <Picture src={nen} alt={alt} formats={['avif', 'webp']} fallbackFormat="jpg" widths={[640, 960, 1280, 1825]} sizes={sizes} quality={52} loading={uuTien ? 'eager' : 'lazy'} fetchpriority={uuTien ? 'high' : 'auto'} decoding={uuTien ? 'sync' : 'async'} class:list={[lopNen && `nen-ho ${lopNen}`]} style={`object-position:${viTri}`} />}
+{sp && <Image class="ca-tinh" src={sp.anh} alt={sp.alt} format="avif" widths={[240, 400]} sizes="200px" quality={60} loading={uuTien ? 'eager' : 'lazy'} />}
+<canvas data-canh={canh} data-ca={JSON.stringify(src)} aria-hidden="true"></canvas>
+<slot />
+</div>

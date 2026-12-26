@@ -1,0 +1,33 @@
+---
+import Khung from '../layouts/Khung.astro';
+import The from './The.astro';
+import { danhSach, tuyet } from '../lib/seo';
+import type { SanPham } from '../data/san-pham';
+interface Props { title: string; moTa: string; h1: string; loiDan: string; ds: SanPham[]; url: string; ten: string }
+const { title, moTa, h1, loiDan, ds, url, ten } = Astro.props;
+const tab: [string, string][] = [['Tất cả', '/cua-hang/'], ['Cá', '/ca-canh/'], ['Cây', '/cay-thuy-sinh/']];
+const coCa = ds.some((p) => p.loai === 'ca');
+const ld = [{ '@type': 'CollectionPage', name: h1, description: moTa, url: tuyet(url, Astro.site), mainEntity: danhSach(ds, Astro.site) }];
+---
+<Khung title={title} moTa={moTa} vet={[[ten, url]]} ld={ld}>
+<div class="khung" style="padding-bottom:var(--khoang)">
+<div class="ds-dau"><div><h1>{h1}</h1><p>{loiDan}</p></div>
+<div class="loc"><nav class="hang" aria-label="Loại">{tab.map(([t, u]) => <a class="chon" href={u} aria-current={u === url ? 'page' : undefined}>{t}</a>)}</nav>
+{coCa && <label><span>Hồ của bạn: <output id="lit-so">200</output> lít</span><input id="lit" type="range" min="20" max="200" step="10" value="200" autocomplete="off"></label>}</div></div>
+<ul class="gh">{ds.map((p, i) => <The p={p} i={i} uuTien={i === 0} />)}</ul>
+<p id="loc-ghi" aria-live="polite" style="margin-top:2rem"></p>
+</div>
+<slot />
+</Khung>
+<script>
+import './The.client.ts';
+const lit = document.getElementById('lit') as HTMLInputElement | null;
+lit?.addEventListener('input', () => {
+  const n = Number(lit.value), ca = [...document.querySelectorAll<HTMLElement>('.the.ca')];
+  document.getElementById('lit-so')!.textContent = String(n);
+  ca.forEach((e) => { e.hidden = Number(e.dataset.lit) > n; });
+  const con = ca.filter((e) => !e.hidden);
+  ca.forEach((e) => e.classList.toggle('het', con.length === 1));
+  document.getElementById('loc-ghi')!.textContent = n < 40 ? 'Hồ dưới 40 lít còn chật cho hai loài cá này. Bạn có thể trồng cây trước.' : n < 100 ? 'Cá thần tiên đang ẩn vì cần hồ từ 100 lít.' : '';
+});
+</script>

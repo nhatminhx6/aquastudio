@@ -1,0 +1,19 @@
+---
+import { getCollection, render } from 'astro:content';
+import Khung from '../../layouts/Khung.astro';
+import The from '../../components/The.astro';
+import { tim } from '../../data/san-pham';
+import { tuyet } from '../../lib/seo';
+export const getStaticPaths = async () => (await getCollection('camNang')).map((b) => ({ params: { id: b.id }, props: { b } }));
+const { b } = Astro.props, d = b.data, url = `/cam-nang/${b.id}/`;
+const { Content } = await render(b);
+const khac = (await getCollection('camNang')).filter((x) => x.id !== b.id);
+const og = `/og/${b.id}.jpg`, shop = { '@id': tuyet('/#cua-hang', Astro.site) };
+const ld = [{ '@type': 'Article', headline: d.tieuDe, description: d.moTa, image: [tuyet(og, Astro.site)], datePublished: d.ngay.toISOString(), dateModified: (d.capNhat ?? d.ngay).toISOString(), inLanguage: 'vi', mainEntityOfPage: tuyet(url, Astro.site), author: { ...shop, '@type': 'Organization', name: 'Thu Thủy', url: tuyet('/', Astro.site) }, publisher: shop }];
+---
+<Khung title={d.tieuDe} moTa={d.moTa} loai="article" anhOg={og} altOg={d.tieuDe} ngay={d.ngay} capNhat={d.capNhat} vet={[['Cẩm nang', '/cam-nang/'], [d.tieuDe, url]]} ld={ld}>
+<article class="khung"><div class="bv"><div class="bv-dau"><h1>{d.tieuDe}</h1><p class="nhat">Cập nhật <time datetime={(d.capNhat ?? d.ngay).toISOString().slice(0, 10)}>{(d.capNhat ?? d.ngay).toLocaleDateString('vi-VN', { timeZone: 'UTC' })}</time></p></div><div class="van"><Content /></div></div></article>
+<section class="hoi"><div class="khung"><h2>Có trong bài</h2><ul class="gh">{d.sanPham.map((s, i) => <The p={tim(s)} tieuDe="h3" i={i} />)}</ul></div></section>
+<section class="khung cn-khoi"><h2>Bài khác</h2><ul class="cn">{khac.map((x) => <li><a href={`/cam-nang/${x.id}/`}><h3>{x.data.tieuDe}</h3><p>{x.data.moTa}</p></a></li>)}</ul></section>
+</Khung>
+<script>import '../../components/The.client.ts';</script>

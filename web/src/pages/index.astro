@@ -1,0 +1,65 @@
+---
+import { Picture } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import Khung from '../layouts/Khung.astro';
+import Ho from '../components/Ho.astro';
+import { cuaHang as c } from '../data/cua-hang';
+import { sanPham, duong, tim } from '../data/san-pham';
+import { tuyet, danhSach } from '../lib/seo';
+const cay = sanPham.filter((p) => p.loai === 'cay'), neon = tim('ca-neon-xanh'), tt = tim('ca-than-tien');
+const bai = await getCollection('camNang');
+const ld = [{ '@type': 'WebSite', '@id': tuyet('/#web', Astro.site), url: tuyet('/', Astro.site), name: c.ten, alternateName: ['Thu Thủy Aqua', 'thuthuyaqua.vn'], inLanguage: 'vi', publisher: { '@id': tuyet('/#cua-hang', Astro.site) } }, danhSach(sanPham, Astro.site)];
+const chu = [['Thủy', 'tĩnh', 'ngư', 'nhàn,'], ['tâm', 'tự', 'an']];
+---
+<Khung title="Thu Thủy: cá cảnh và cây thủy sinh cho hồ nhà bạn" moTa="Mua cá cảnh và cây thủy sinh tại Thu Thủy: cá thần tiên, neon xanh, Anubias, Rotala. Tính số cá theo số lít hồ và xem cách nuôi từng loài." ld={ld} dauSang>
+<Ho class="bia" canh="bia" loai={['neon', 'angel']} uuTien viTri="58% 50%" sizes="(max-width: 1760px) max(100vw, 1760px), 100vw" alt="Hồ thủy sinh với lũa phủ rêu, cây xanh và lối cát trắng">
+<div class="bia-chu sang"><div>
+<p class="slogan">{chu.map((d, k) => <>{k > 0 && <br />}{d.map((w, i) => <><span style={`--i:${k * 5 + i}`}>{w}</span>{' '}</>)}</>)}</p>
+<h1>Cá cảnh và cây thủy sinh cho một góc nhà yên. Chạm vào mặt nước để cho cá ăn.</h1>
+<a class="btn" href="/cua-hang/">Chọn cá cho hồ</a>
+</div></div>
+</Ho>
+<section class="khung thuoc"><div>
+<div class="thuoc-chu"><h2>Mua lúc bé, lớn lên sẽ to chừng này</h2><p>Hai loài đặt cạnh nhau, đúng tỉ lệ lúc trưởng thành. Nhìn thước trước khi chọn hồ sẽ đỡ phải đổi hồ về sau.</p></div>
+<div class="thuoc-ca">
+<a href={duong(neon)}><Picture formats={['avif', 'webp']} quality={62} src={neon.anh} alt={neon.alt} widths={[120, 240]} sizes="10vw" /><span><strong>Cá neon xanh</strong><br>3,5 cm</span></a>
+<a href={duong(tt)}><Picture formats={['avif', 'webp']} quality={62} src={tt.anh} alt={tt.alt} widths={[320, 640, 981]} sizes="(max-width: 1440px) 40vw, 560px" /><span><strong>Cá thần tiên</strong><br>15 cm</span></a>
+</div>
+<div class="vach" aria-hidden="true"></div>
+<div class="so" aria-hidden="true">{[0, 5, 10, 15, 20, 25, 30].map((n) => <span style={`grid-column-start:${n + 1}`}>{n}{n === 30 && ' cm'}</span>)}</div>
+</div></section>
+<section class="tinh"><div class="khung">
+<div class="tinh-chu"><h2>Hồ nhà bạn bao nhiêu lít?</h2>
+<div class="hang" role="group" aria-label="Loài cá"><button class="chon" type="button" data-loai="neon" aria-pressed="true">Neon xanh</button><button class="chon" type="button" data-loai="angel" aria-pressed="false">Thần tiên</button></div>
+<label><output id="lit-so">90 lít</output><span class="an">Số lít của hồ</span><input id="lit" type="range" min="40" max="200" step="5" value="90" autocomplete="off"></label>
+<div class="tra-loi" aria-live="polite"><strong id="kq">Khoảng 18 con neon</strong><p id="vi-sao">Neon đi theo đàn. Nuôi từ 8 con trở lên chúng mới dạn và bơi đều.</p></div>
+<a href="/cam-nang/ho-bao-nhieu-lit-nuoi-duoc-bao-nhieu-ca/">Xem bảng số cá theo số lít</a>
+<a class="btn" href="/ho-ao/">Tự dựng hồ ảo</a></div>
+<div class="tinh-ho"><Ho canh="tinh" loai={['neon', 'angel']} viTri="60% 50%" sizes="(max-width: 900px) 95vw, 50vw" /></div>
+</div></section>
+<section class="rung sang"><div class="khung">
+<div class="rung-dau"><h2>Cây giữ nước trong,<br>cá có chỗ núp</h2><a href="/cay-thuy-sinh/">Xem các cây thủy sinh</a></div>
+<ul>{cay.map((p, i) => <li><a href={duong(p)}><Picture formats={['avif', 'webp']} quality={62} class="dua" style={`--t:${[4.6, 3.7, 5.2, 4.2][i]}s`} src={p.anh} alt={p.alt} widths={[240, 400, 600]} sizes="(max-width: 899px) 50vw, 24vw" /><div><h3>{p.ten}</h3><p>{p.ghiChu}</p></div></a></li>)}</ul>
+</div></section>
+<section class="khung cn-khoi"><h2>Nuôi cá đỡ phải đoán</h2><ul class="cn">{bai.map((b) => <li><a href={`/cam-nang/${b.id}/`}><h3>{b.data.tieuDe}</h3><p>{b.data.moTa}</p></a></li>)}</ul></section>
+</Khung>
+<script>
+import { moHo } from '../lib/ho';
+const cv = (c: string) => document.querySelector<HTMLCanvasElement>(`canvas[data-canh="${c}"]`)!;
+moHo(cv('bia'), { count: () => (innerWidth < 700 ? { neon: 12, angel: 2 } : { neon: 24, angel: 3 }), size: (k: string, w: number) => k === 'neon' ? Math.max(46, Math.min(96, w * 0.062)) : Math.max(105, Math.min(230, w * 0.15)), area: [0.46, 0.18, 0.95, 0.74], bubbles: [0.6, 0.86], motes: 60 });
+let lit = 90, loai = 'neon';
+const dai = () => Math.cbrt(lit * 3200), so = () => loai === 'neon' ? Math.floor(lit / 5) : lit < 100 ? 0 : Math.floor(lit / 50);
+const c = cv('tinh'), ho = moHo(c, { count: () => ({ [loai]: so() }), size: (k: string, w: number) => w / dai() * (k === 'neon' ? 4.4 : 15), area: [0.1, 0.14, 0.92, 0.82], bubbles: [0.72], motes: 16 });
+const inp = document.getElementById('lit') as HTMLInputElement, $ = (i: string) => document.getElementById(i)!;
+const ve = () => {
+  const n = so();
+  $('lit-so').textContent = lit + ' lít';
+  c.parentElement!.style.setProperty('--rong', (dai() / Math.cbrt(640000) * 100).toFixed(1) + '%');
+  $('kq').textContent = n ? `Khoảng ${n} con ${loai === 'neon' ? 'neon' : 'thần tiên'}` : 'Chưa nên nuôi thần tiên';
+  $('vi-sao').textContent = loai === 'neon' ? 'Neon đi theo đàn. Nuôi từ 8 con trở lên chúng mới dạn và bơi đều.' : n ? 'Thần tiên cao mình, cần cột nước sâu. Ưu tiên hồ cao hơn hồ dài.' : 'Loài này cần từ 100 lít. Kéo thêm để xem, hoặc chọn neon cho hồ này.';
+  document.querySelectorAll<HTMLElement>('[data-loai]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.loai === loai)));
+  ho.sync();
+};
+inp.addEventListener('input', () => { lit = Number(inp.value); ve(); });
+document.querySelectorAll<HTMLElement>('[data-loai]').forEach((b) => b.addEventListener('click', () => { loai = b.dataset.loai!; ve(); }));
+</script>

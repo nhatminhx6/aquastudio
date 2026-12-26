@@ -1,0 +1,94 @@
+---
+import '../styles/global.css';
+import charmVi from '@fontsource/charm/files/charm-vietnamese-700-normal.woff2?url';
+import charmLa from '@fontsource/charm/files/charm-latin-700-normal.woff2?url';
+import josVi from '@fontsource-variable/josefin-sans/files/josefin-sans-vietnamese-wght-normal.woff2?url';
+import josLa from '@fontsource-variable/josefin-sans/files/josefin-sans-latin-wght-normal.woff2?url';
+import { Image } from 'astro:assets';
+import hinh from '../assets/bieu-tuong.png';
+import { cuaHang as c } from '../data/cua-hang';
+import { sanPham, duong } from '../data/san-pham';
+import { toChuc, vetDuong } from '../lib/seo';
+
+interface Props {
+  title: string; moTa: string; anhOg?: string; altOg?: string; loai?: 'website' | 'article';
+  vet?: [string, string][]; ld?: object[]; noindex?: boolean; dauSang?: boolean; lop?: string; ngay?: Date; capNhat?: Date;
+}
+const { title, moTa, anhOg = '/og/trang-chu.jpg', altOg = 'Hồ thủy sinh có cá thần tiên và đàn neon', loai = 'website', vet = [], ld = [], noindex, dauSang, lop, ngay, capNhat } = Astro.props;
+const tieuDe = title.includes(c.ten) ? title : `${title} | ${c.ten}`;
+const canon = new URL(Astro.url.pathname, Astro.site).href;
+const og = new URL(anhOg, Astro.site).href;
+const vetDu: [string, string][] = vet.length ? [['Trang chủ', '/'], ...vet] : [];
+const graph = { '@context': 'https://schema.org', '@graph': [toChuc(Astro.site), ...(vetDu.length ? [vetDuong(vetDu, Astro.site)] : []), ...ld] };
+const o = Astro.url.pathname;
+const nav: [string, string, boolean][] = [
+  ['Cửa hàng', '/cua-hang/', /^\/(cua-hang|ca-canh|cay-thuy-sinh)\//.test(o)],
+  ['Hồ ảo', '/ho-ao/', o === '/ho-ao/'],
+  ['Cẩm nang', '/cam-nang/', o.startsWith('/cam-nang/')],
+  ['Túi cá', '/tui-ca/', o === '/tui-ca/'],
+];
+---
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{tieuDe}</title>
+<meta name="description" content={moTa}>
+<meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}>
+{!noindex && <link rel="canonical" href={canon}>}
+<link rel="preload" href={charmLa} as="font" type="font/woff2" crossorigin>
+<link rel="preload" href={charmVi} as="font" type="font/woff2" crossorigin>
+<link rel="preload" href={josLa} as="font" type="font/woff2" crossorigin>
+<link rel="preload" href={josVi} as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b4a52">
+<meta property="og:type" content={loai}>
+<meta property="og:site_name" content={c.ten}>
+<meta property="og:locale" content="vi_VN">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={moTa}>
+<meta property="og:url" content={canon}>
+<meta property="og:image" content={og}>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content={altOg}>
+<meta name="twitter:card" content="summary_large_image">
+{ngay && <meta property="article:published_time" content={ngay.toISOString()}>}
+{ngay && <meta property="article:modified_time" content={(capNhat ?? ngay).toISOString()}>}
+<script type="application/ld+json" is:inline set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />
+</head>
+<body class={lop}>
+<a class="an" href="#noi-dung">Tới nội dung chính</a>
+<div class:list={[{ 'dau-de': dauSang }]}>
+<header class:list={['dau', { sang: dauSang }]}>
+<a class="logo" href="/"><Image src={hinh} alt="" height={104} width={Math.round(104 * hinh.width / hinh.height)} loading="eager" />{c.ten}<span class="dau-trien" lang="zh" aria-hidden="true">秋<br>水</span></a>
+<nav class="nav" aria-label="Chính">{nav.map(([ten, url, dang]) => <a href={url} aria-current={dang ? (o === url ? 'page' : 'true') : undefined}>{ten}{url === '/tui-ca/' && <span class="dem" id="dem" hidden />}</a>)}</nav>
+</header>
+</div>
+{vetDu.length > 0 && <nav class="vet khung" aria-label="Đường dẫn"><ol>{vetDu.map(([ten, url], i) => <li>{i < vetDu.length - 1 ? <a href={url}>{ten}</a> : <span aria-current="page">{ten}</span>}</li>)}</ol></nav>}
+<main id="noi-dung"><slot /></main>
+<footer class="chan"><div>
+<p class="slogan">{c.khauHieu}</p>
+<nav aria-label="Cá cảnh"><h2>Cá cảnh</h2><ul>{sanPham.filter((p) => p.loai === 'ca').map((p) => <li><a href={duong(p)}>{p.ten}</a></li>)}<li><a href="/ca-canh/">Xem tất cả cá cảnh</a></li></ul></nav>
+<nav aria-label="Cây thủy sinh"><h2>Cây thủy sinh</h2><ul>{sanPham.filter((p) => p.loai === 'cay').map((p) => <li><a href={duong(p)}>{p.ten}</a></li>)}<li><a href="/cay-thuy-sinh/">Xem tất cả cây</a></li></ul></nav>
+<div><h2>Thu Thủy</h2><ul><li><a href="/cam-nang/">Cẩm nang nuôi cá</a></li><li><a href={c.facebook} rel="me">Facebook</a></li>{c.dienThoai && <li><a href={`tel:${c.dienThoai}`}>{c.dienThoai}</a></li>}{c.diaChi && <li>{[c.diaChi, c.quan, c.thanhPho].filter(Boolean).join(', ')}</li>}</ul></div>
+</div></footer>
+<script>
+import { lay, them } from '../lib/gio';
+const dem = document.getElementById('dem')!;
+const ve = (nay = false) => {
+  const g = lay(), n = Object.values(g).reduce((a, b) => a + b, 0);
+  dem.textContent = String(n); dem.hidden = !n;
+  if (nay) { dem.classList.remove('nay'); void dem.offsetWidth; dem.classList.add('nay'); }
+  document.querySelectorAll<HTMLButtonElement>('[data-them]').forEach((b) => { const c = g[b.dataset.them!]; b.textContent = c ? `Đã thêm ${c}` : 'Thêm'; });
+};
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLButtonElement>('[data-them]'); if (b) them(b.dataset.them!); });
+addEventListener('gio', () => ve(true)); addEventListener('storage', () => ve()); addEventListener('pageshow', () => ve());
+ve();
+</script>
+</body>
+</html>

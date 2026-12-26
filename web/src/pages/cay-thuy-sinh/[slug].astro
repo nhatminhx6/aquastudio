@@ -1,0 +1,6 @@
+---
+import SanPham from '../../components/SanPham.astro';
+import { sanPham } from '../../data/san-pham';
+export const getStaticPaths = () => sanPham.filter((p) => p.loai === 'cay').map((p) => ({ params: { slug: p.slug }, props: { p } }));
+---
+<SanPham p={Astro.props.p} />

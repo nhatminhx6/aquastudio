@@ -1,0 +1,16 @@
+---
+import { Picture } from 'astro:assets';
+import Ho from './Ho.astro';
+import { duong, giaTu, vnd, type SanPham } from '../data/san-pham';
+interface Props { p: SanPham; tieuDe?: 'h2' | 'h3'; i?: number; uuTien?: boolean }
+const { p, tieuDe: H = 'h2', i = 0, uuTien = false } = Astro.props;
+const coMacDinh = p.co[Math.min(1, p.co.length - 1)];
+const neon = p.slug === 'ca-neon-xanh';
+---
+<li class:list={['the', p.loai]} data-lit={p.lit}>
+{p.loai === 'ca'
+  ? <Ho canh={neon ? 'the-neon' : 'the-than-tien'} loai={[neon ? 'neon' : 'angel']} sp={p} lopNen={neon ? 'neon' : 'than-tien'} uuTien={uuTien} sizes="(max-width: 599px) 110vw, (max-width: 1099px) 80vw, 70vw" />
+  : <a class="o-cay" href={duong(p)} style={`background:${p.nen}`} tabindex="-1" aria-hidden="true"><Picture formats={['avif', 'webp']} quality={60} class="dua" style={`--t:${3.7 + i * 0.4}s`} src={p.anh} alt={p.alt} widths={[320, 560]} sizes="(max-width: 599px) 90vw, (max-width: 1099px) 45vw, 22vw" loading={uuTien ? 'eager' : 'lazy'} fetchpriority={uuTien ? 'high' : 'auto'} /></a>}
+<div class="the-chan"><div><H><a href={duong(p)}>{p.ten}</a></H><p class="nhat">{p.co.length > 1 && 'Từ '}{vnd(giaTu(p))} một {p.donVi}{p.lit > 0 && `, hồ từ ${p.lit} lít`}</p></div>
+<button class="btn nho" type="button" data-them={`${p.slug}@${coMacDinh.id}`} aria-label={`Thêm ${p.ten} ${coMacDinh.ten} vào túi`}>Thêm</button></div>
+</li>

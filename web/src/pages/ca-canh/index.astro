@@ -1,0 +1,5 @@
+---
+import DanhSach from '../../components/DanhSach.astro';
+import { sanPham } from '../../data/san-pham';
+---
+<DanhSach url="/ca-canh/" ten="Cá cảnh" ds={sanPham.filter((p) => p.loai === 'ca')} title="Cá cảnh nước ngọt: giá và cỡ hồ phù hợp" moTa="Mua cá cảnh nước ngọt cho hồ thủy sinh: cá thần tiên và cá neon xanh. Mỗi loài có giá, cỡ hồ tối thiểu, thông số nước và cá nuôi chung." h1="Cá cảnh nước ngọt" loiDan="Mỗi loài có trang riêng ghi giá, cỡ hồ, thông số nước và loài nuôi chung được." />

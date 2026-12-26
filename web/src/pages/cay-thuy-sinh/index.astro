@@ -1,0 +1,5 @@
+---
+import DanhSach from '../../components/DanhSach.astro';
+import { sanPham } from '../../data/san-pham';
+---
+<DanhSach url="/cay-thuy-sinh/" ten="Cây thủy sinh" ds={sanPham.filter((p) => p.loai === 'cay')} title="Cây thủy sinh: giá, ánh sáng, cách trồng" moTa="Mua cây thủy sinh trồng nền, buộc lũa và trải nền: Anubias, Rotala đỏ, trân châu Monte Carlo, Cryptocoryne. Có giá và cách trồng từng cây." h1="Cây thủy sinh" loiDan="Từ cây buộc lũa ít cần chăm tới cây trải nền. Mỗi cây ghi rõ mức sáng và có cần CO2 hay không." />
