@@ -1,0 +1,345 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1EA5FD665547EE11235BEECF /* StoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C707EBEBF62DAB3A6B9027C /* StoreView.swift */; };
+		23DF4E07242378575E3BA9C2 /* PostsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A233503C64572BE234BFEEA3 /* PostsView.swift */; };
+		3D746B344F4B861DB0853B9E /* StockViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 377C38954428A7EA373B0F63 /* StockViews.swift */; };
+		62A927A117CDA3BDBDDA427D /* TradeForms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A74ABB028C7169203860AE8 /* TradeForms.swift */; };
+		65689B6CDFFA98646F401C99 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99321998BF0D49F4DF5D6CEE /* Look.swift */; };
+		69364D632903B0DC8AF27C8D /* Mac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B691006EEE8E45707ABE1C /* Mac.swift */; };
+		904A28254A5BF1701B0FC5CD /* AquaIntelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193F17EA30A429B205E612B2 /* AquaIntelApp.swift */; };
+		B2925A131D05B646E1C720AF /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 064CF5EAA0CED66CFEAFE894 /* Models.swift */; };
+		C92EF3802499D54363A99FD5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 225783C7BCC69F2ED8A7DD50 /* Assets.xcassets */; };
+		F37F8BEEA29F41461DD3EB34 /* TradeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0526E1AAFFBBA35FD122A17A /* TradeView.swift */; };
+		FC7E96EBC9FB082AF9297092 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A5A827A4DCF26600392CD8 /* ConnectView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0526E1AAFFBBA35FD122A17A /* TradeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeView.swift; sourceTree = "<group>"; };
+		064CF5EAA0CED66CFEAFE894 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		07A5A827A4DCF26600392CD8 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
+		18B691006EEE8E45707ABE1C /* Mac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mac.swift; sourceTree = "<group>"; };
+		193F17EA30A429B205E612B2 /* AquaIntelApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquaIntelApp.swift; sourceTree = "<group>"; };
+		225783C7BCC69F2ED8A7DD50 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2E5E6ED9ED23340760A3F3E4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		377C38954428A7EA373B0F63 /* StockViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockViews.swift; sourceTree = "<group>"; };
+		3A74ABB028C7169203860AE8 /* TradeForms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeForms.swift; sourceTree = "<group>"; };
+		3AB9232B8593581512D85C71 /* AquaIntel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AquaIntel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C707EBEBF62DAB3A6B9027C /* StoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreView.swift; sourceTree = "<group>"; };
+		99321998BF0D49F4DF5D6CEE /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
+		A233503C64572BE234BFEEA3 /* PostsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0DAD78040576DFED1449A90A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3AB9232B8593581512D85C71 /* AquaIntel.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		937A1E4E0CC61EFE1C620F07 = {
+			isa = PBXGroup;
+			children = (
+				BA9F73ED3F107D5507AE17B5 /* AquaIntel */,
+				0DAD78040576DFED1449A90A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BA9F73ED3F107D5507AE17B5 /* AquaIntel */ = {
+			isa = PBXGroup;
+			children = (
+				193F17EA30A429B205E612B2 /* AquaIntelApp.swift */,
+				225783C7BCC69F2ED8A7DD50 /* Assets.xcassets */,
+				07A5A827A4DCF26600392CD8 /* ConnectView.swift */,
+				2E5E6ED9ED23340760A3F3E4 /* Info.plist */,
+				99321998BF0D49F4DF5D6CEE /* Look.swift */,
+				18B691006EEE8E45707ABE1C /* Mac.swift */,
+				064CF5EAA0CED66CFEAFE894 /* Models.swift */,
+				A233503C64572BE234BFEEA3 /* PostsView.swift */,
+				377C38954428A7EA373B0F63 /* StockViews.swift */,
+				4C707EBEBF62DAB3A6B9027C /* StoreView.swift */,
+				3A74ABB028C7169203860AE8 /* TradeForms.swift */,
+				0526E1AAFFBBA35FD122A17A /* TradeView.swift */,
+			);
+			path = AquaIntel;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2B01095F9E18B44230EE2392 /* AquaIntel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 30A87CACDE4BA63494B6E33C /* Build configuration list for PBXNativeTarget "AquaIntel" */;
+			buildPhases = (
+				A3F6895925F1BBDCDC7B57D4 /* Sources */,
+				84876C92CED5971E365347CC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AquaIntel;
+			productName = AquaIntel;
+			productReference = 3AB9232B8593581512D85C71 /* AquaIntel.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		477A4DEE4469664CB0B66ACD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					2B01095F9E18B44230EE2392 = {
+						DevelopmentTeam = C22NUV7QBY;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = FBC6D915FF1534594A1DFC8D /* Build configuration list for PBXProject "AquaIntel" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 937A1E4E0CC61EFE1C620F07;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2B01095F9E18B44230EE2392 /* AquaIntel */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		84876C92CED5971E365347CC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C92EF3802499D54363A99FD5 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A3F6895925F1BBDCDC7B57D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				904A28254A5BF1701B0FC5CD /* AquaIntelApp.swift in Sources */,
+				FC7E96EBC9FB082AF9297092 /* ConnectView.swift in Sources */,
+				65689B6CDFFA98646F401C99 /* Look.swift in Sources */,
+				69364D632903B0DC8AF27C8D /* Mac.swift in Sources */,
+				B2925A131D05B646E1C720AF /* Models.swift in Sources */,
+				23DF4E07242378575E3BA9C2 /* PostsView.swift in Sources */,
+				3D746B344F4B861DB0853B9E /* StockViews.swift in Sources */,
+				1EA5FD665547EE11235BEECF /* StoreView.swift in Sources */,
+				62A927A117CDA3BDBDDA427D /* TradeForms.swift in Sources */,
+				F37F8BEEA29F41461DD3EB34 /* TradeView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0A20466980AB02B781511FD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = C22NUV7QBY;
+				INFOPLIST_FILE = AquaIntel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aquastudio.aquaintel.ios;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		1E640055FB631269630A75DB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		76AFC0324447AC210E880AE2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		7EC2F738081D6EE66423D21C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = C22NUV7QBY;
+				INFOPLIST_FILE = AquaIntel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aquastudio.aquaintel.ios;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		30A87CACDE4BA63494B6E33C /* Build configuration list for PBXNativeTarget "AquaIntel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A20466980AB02B781511FD6 /* Debug */,
+				7EC2F738081D6EE66423D21C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FBC6D915FF1534594A1DFC8D /* Build configuration list for PBXProject "AquaIntel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E640055FB631269630A75DB /* Debug */,
+				76AFC0324447AC210E880AE2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 477A4DEE4469664CB0B66ACD /* Project object */;
+}
