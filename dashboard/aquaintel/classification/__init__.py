@@ -163,6 +163,10 @@ class ClassificationStore:
                 if not pid: continue
                 key=content_key(row)
                 existing=db.execute('SELECT version,method,payload FROM labels WHERE post_id=? AND content_hash=?',(pid,key)).fetchone()
+                if row.get('raw_text') and not (existing and existing[1] in ('manual','ai')):
+                    # A label set by hand before the text was cleaned still belongs to this post.
+                    earlier=db.execute("SELECT version,method,payload FROM labels WHERE post_id=? AND content_hash=? AND method IN ('manual','ai')",(pid,content_key(dict(text=row['raw_text'])))).fetchone()
+                    existing=earlier or existing
                 if existing and existing[1] in ('manual','ai'):
                     label=json.loads(existing[2])
                 else:

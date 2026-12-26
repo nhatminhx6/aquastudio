@@ -21,15 +21,18 @@ from .ledger import ledger
 from .stock import stock
 from .radar import radar
 from .fanpage import Fanpage
+from .phone import Phone
 from .listener import Watcher, listener, offer, unread
 from .storage import erase_posts, storage
 from .video import MAX_BODY, video
 from .native import EmbeddedJob, group_names
 from . import sync as dbsync
 from . import favorites as starred
-from .prices import quotes, written
+from .prices import quotes
 from .fishprices import fish_quotes
 from . import leads
+from .refine import money, refine, tidy
+from . import deep, learn
 from .seek import seek
 from .classification import ClassificationStore, CATEGORIES, INTENTS, content_key, offer_category, market_categories
 
@@ -189,9 +192,9 @@ def aggregate_rows():
     excluded = aggregate_excluded() | hidden
     def observations_by_archive():
         for folder in archives().values():
-            yield (folder/'posts.json').stat().st_mtime_ns, saved_ns(folder), archive_rows(folder)
+            yield (folder/'posts.json').stat().st_mtime_ns, saved_ns(folder), map(tidy, archive_rows(folder))
         for key, stamp in mirrors.items():
-            yield stamp, stamp, dbsync.remote_rows(BASE.parent,key)
+            yield stamp, stamp, map(tidy, dbsync.remote_rows(BASE.parent,key))
     seen = defaultdict(list)
     for fallback, saved, rows in observations_by_archive():
         for row in rows:
@@ -219,14 +222,14 @@ def aggregate_rows():
         row['seen_at'], row['seen_precision'] = min(seen[pid], key=lambda item: item[0])
         content = next((r for r in observations if r.get('text')), None)
         if content:
-            row.update(text=content['text'], truncated=content.get('truncated'))
+            row.update({k: content.get(k) for k in ('text','truncated','facts','raw_text')})
         if row.get('truncated'):
             prefix = (row.get('text') or '').rstrip().removesuffix('Xem thêm').removesuffix('xem thêm').rstrip(' .…')
             full = next((r for r in observations if r.get('text') and not r.get('truncated')
                          and prefix and r['text'].startswith(prefix)
                          and len(r['text']) > len(row.get('text') or '')), None)
             if full:
-                row.update(text=full['text'], truncated=full.get('truncated'))
+                row.update({k: full.get(k) for k in ('text','truncated','facts','raw_text')})
         row['comments'] = merged_comments(observations)
         # Preserve extracted evidence for unchanged text. Do not reuse an old
         # offer or intent when the actual post text has changed.
@@ -264,7 +267,7 @@ def aggregate_export(rows, kind):
         return json.dumps(rows, ensure_ascii=False, indent=2).encode('utf-8')
     stream = io.StringIO(newline='')
     writer = csv.writer(stream)
-    fields=FIELDS+('classification','market_categories')
+    fields=FIELDS+('prices','ai_items','classification','market_categories')
     writer.writerow(fields)
     writer.writerows([cell(json.dumps(row.get(k),ensure_ascii=False) if isinstance(row.get(k),dict) else row.get(k)) for k in fields] for row in rows)
     return stream.getvalue().encode('utf-8-sig')
@@ -275,8 +278,15 @@ def classification_store():
 
 
 def classify_rows(rows):
-    rows=classification_store().enrich(rows)
+    rows=classification_store().enrich([refine(row) for row in rows])
+    answers=deep.Answers(BASE.parent/'deep.sqlite').all()
+    lessons=learn.Lessons(BASE.parent/'learn.sqlite').read()
     for row in rows:
+        found=deep.answered(row,answers)
+        if found and 'classification' in row:
+            row['classification']=deep.fill_label(row['classification'],found)
+        if 'classification' in row:
+            row['classification']=learn.fill_label(row['classification'],row.get('text'),lessons)
         label=row.get('classification',{})
         row['market_categories']=market_categories(label)
         # Extract prices from all-mode scans once a fish entity is recognized.
@@ -294,9 +304,27 @@ def classify_rows(rows):
                 item['category']='unknown'
             offers.setdefault((item.get('Nguồn'),item.get('Dòng ghi giá'),item.get('Giá gốc')),item)
         row['offers']=list(offers.values())
-        row['prices']=written(row.get('text'))
+        row.update(refine(row))
+        # Fish offers already carry their own price, so the same amount is not listed twice.
+        told={o.get('Giá số') for o in row['offers'] if o.get('Nguồn')=='Bài'}
+        row['prices']=list(dict.fromkeys(money(p['value'])+('/'+p['per'] if p['per'] else '') for p in row['facts']['prices'] if p['value'] not in told))
+        row['ai_items']=found['items'] if found else []
+        if found and not row['prices'] and not row['offers'] and row['facts']['kind'] not in ('question','talk'):
+            row['prices']=deep.item_prices(found)
+            row.update(price_by_ai=bool(row['prices']),price_from='AI đọc' if row['prices'] else None)
+        if not row['prices'] and not row['offers'] and row['facts']['kind']=='offer':
+            row['prices']=learn.read_prices(row.get('text'),lessons)
+            row.update(price_by_ai=bool(row['prices']),price_from='App tự học' if row['prices'] else None)
         row['classification_key']=content_key(row)
     return rows
+
+
+def deep_runner():
+    with RUNNERS_LOCK:
+        return RUNNERS.setdefault(BASE.parent, deep.Runner(BASE.parent, lambda: classify_rows(aggregate_rows())))
+
+
+RUNNERS, RUNNERS_LOCK = {}, threading.Lock()
 
 
 def selected_rows(job,key):
@@ -485,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply((Path(__file__).with_name('icons') / self.path[1:]).read_bytes(),
                               ICON_ASSETS[self.path])
         job = self.server.job
-        if self.path in ('/sync.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/deals.js','/seek.js','/storage.js','/storage.css'):
+        if self.path in ('/sync.js','/phone.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/deals.js','/seek.js','/deep.js','/storage.js','/storage.css'):
             mime = 'text/javascript' if self.path.endswith('.js') else 'text/css'
             return self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), mime+'; charset=utf-8')
         if self.path == '/archives':
@@ -538,6 +566,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu không hợp lệ.')
                 return self.reply(self.server.sync_service.handle(body))
+            if self.path == '/phone' and self.server.secret:
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(self.server.phone.handle(body))
             if self.path == '/fanpage' and self.server.secret:
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu không hợp lệ.')
@@ -567,6 +599,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu không hợp lệ.')
                 return self.reply(storage(BASE.parent,job,body,lambda: classify_rows(aggregate_rows())))
+            if self.path == '/deep':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(deep_runner().handle(body))
             if self.path == '/video':
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu video không hợp lệ.')
@@ -598,6 +634,8 @@ class Handler(BaseHTTPRequestHandler):
                     label=store.save(row,classify_ai(row,body.get('api_key','')),'ai')
                 elif action=='save': label=store.save(row,body['classification'])
                 else: raise ValueError('Hành động không hợp lệ.')
+                # A correction teaches the app at once. Labels that were only read again teach nothing new.
+                deep_runner().study_soon()
                 return self.reply(label)
             if self.path == '/favorite':
                 return self.reply(dict(favorites=set_favorite(body['id'], body['on'])))
@@ -626,6 +664,7 @@ if __name__ == '__main__':
     os.umask(0o077)
     with ThreadingHTTPServer((HOST,int(os.getenv('AQUA_UI_PORT','8766'))),Handler) as server:
         server.secret = os.environ.get('AQUA_NATIVE_SECRET')
+        threading.Thread(target=deep_runner().watch,args=(heard_stamp,),daemon=True).start()
         server.job = EmbeddedJob(BASE) if server.secret else Job()
         if server.secret:
             server.sync_service = dbsync.Service(BASE.parent)
@@ -636,6 +675,7 @@ if __name__ == '__main__':
             threading.Thread(target=leads.DealWatcher(BASE.parent/'leads.sqlite', deal_stamp, find_deals).loop,daemon=True).start()
             server.fanpage = Fanpage(BASE.parent/'fanpage.sqlite')
             threading.Thread(target=server.fanpage.loop,daemon=True).start()
+            server.phone = Phone(BASE.parent, server.job)
         print(f'AquaIntel  http://127.0.0.1:{server.server_port}', flush=True)
         try:
             server.serve_forever()

@@ -8,11 +8,12 @@ import sqlite3
 import sys
 from pathlib import Path
 from .importer import load_feed
+from .refine import refine
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ('id', 'url', 'source', 'published_at', 'collected_at', 'text', 'images',
-          'reactions', 'comment_count', 'shares', 'comments', 'observed_commenters', 'truncated', 'offers', 'signals')
+          'reactions', 'comment_count', 'shares', 'comments', 'observed_commenters', 'truncated', 'offers', 'signals', 'facts', 'raw_text')
 
 
 def group(value: str) -> str:
@@ -25,7 +26,7 @@ def group(value: str) -> str:
 
 
 def cell(value: object) -> object:
-    if isinstance(value, list):
+    if isinstance(value, (list, dict)):
         return json.dumps(value, ensure_ascii=False)
     if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@')):
         return "'" + value
@@ -43,6 +44,7 @@ class Store:
         self.ids = {r[0] for r in self.db.execute('SELECT id FROM posts')}
 
     def add(self, post: dict) -> None:
+        post = refine(post)
         with self.db:
             self.db.execute('INSERT OR IGNORE INTO posts VALUES (?,?)',
                             (post['id'], json.dumps(post, ensure_ascii=False)))
@@ -50,9 +52,14 @@ class Store:
 
     def refresh(self, post: dict) -> None:
         """Take new text and comments of a known post. Its first dates stay the closest ones."""
+        post = refine(post)
         row = self.db.execute('SELECT payload FROM posts WHERE id=?', (post['id'],)).fetchone()
         old = json.loads(row[0])
+        if not post.get('text'):
+            post.pop('facts', None)     # They describe an empty text, not the saved one.
         merged = {**old, **{k: v for k, v in post.items() if v is not None}}
+        if post.get('text') and post['text'] != old.get('text') and not post.get('raw_text'):
+            merged.pop('raw_text', None)     # It belonged to the earlier wording.
         for key in ('collected_at', 'published_at', 'published_precision'):
             if old.get('published_at') or key == 'collected_at':
                 merged[key] = old.get(key)

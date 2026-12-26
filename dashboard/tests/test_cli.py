@@ -27,7 +27,9 @@ class TestCollector(unittest.TestCase):
             db.add(post)
             db.export()
             db.db.close()
-            self.assertEqual(json.loads((folder/'posts.json').read_text()), [post])
+            saved, = json.loads((folder/'posts.json').read_text())
+            self.assertEqual(saved.pop('facts')['kind'], 'offer')
+            self.assertEqual(saved, post)
             with (folder/'posts.csv').open(encoding='utf-8-sig') as f:
                 self.assertEqual(list(csv.DictReader(f))[0]['text'], post['text'])
             self.assertEqual(json.loads((folder/'stats.json').read_text())['empty_or_unobserved']['shares'], 0)

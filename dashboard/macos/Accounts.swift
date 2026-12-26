@@ -1,4 +1,5 @@
 import Cocoa
+import CoreImage
 import WebKit
 
 /// Facebook sign-ins, one cookie store each. aquaintel/accounts.js lists and switches them through the
@@ -64,6 +65,7 @@ final class Accounts: NSObject, WKScriptMessageHandlerWithReply {
             case "list": break
             case "cache": replyHandler(await Self.cacheSize(),nil);return
             case "clearCache": await clearCache();replyHandler(await Self.cacheSize(),nil);return
+            case "qr": replyHandler(Self.qr(body["text"] as? String ?? ""),nil);return
             case "add": if let name=ask("Thêm tài khoản Facebook","Đặt tên để dễ nhận ra. Sau đó đăng nhập trong khung Facebook.","Tài khoản \(list.count+1)") {await add(name)}
             case "use": await use(id)
             case "rename":
@@ -134,6 +136,15 @@ final class Accounts: NSObject, WKScriptMessageHandlerWithReply {
             }
             return total
         }.value
+    }
+    /// A PNG in base64 for the iPhone pairing code. The page has no QR maker of its own.
+    static func qr(_ text:String)->String? {
+        guard !text.isEmpty,let filter=CIFilter(name:"CIQRCodeGenerator") else {return nil}
+        filter.setValue(Data(text.utf8),forKey:"inputMessage")
+        filter.setValue("M",forKey:"inputCorrectionLevel")
+        guard let image=filter.outputImage?.transformed(by:CGAffineTransform(scaleX:8,y:8)),
+              let pixels=CIContext().createCGImage(image,from:image.extent) else {return nil}
+        return NSBitmapImageRep(cgImage:pixels).representation(using:.png,properties:[:])?.base64EncodedString()
     }
     private func save() {
         defaults.set(try? JSONEncoder().encode(list),forKey:"facebookAccounts")

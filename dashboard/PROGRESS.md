@@ -4,6 +4,18 @@
 
 ## Trạng thái hiện tại
 
+26/12/2026 — iPhone có tab Buôn bán (đợt 1 của việc đưa đủ tính năng Mac lên iPhone, trừ quét và phân tích): ghi, sửa, xóa giao dịch; Kho cá với vốn, lãi, từng lô, hao hụt, cá có sẵn, ghép đơn chưa khớp. Lệnh `/cash` và `/stock` trong phone.py gọi thẳng ledger.py và stock.py, thay cho `/cash` chỉ đọc trước đây. Lệnh ghi không bao giờ tự gửi lại khi mất kết nối. Đã bấm thử từng thao tác trên Simulator với sổ giả, chưa ghi thử vào sổ thật, chưa chạy trên iPhone thật. Cần mở lại app Mac. Còn lại: đợt 2 Tin cần để ý, đợt 3 Khách hàng, đợt 4 Thị trường và Hệ thống.
+
+26/12/2026 — Tab Bài viết trên iPhone có hàng lọc sản phẩm (Cá cảnh, Hồ cá, Thiết bị…) ngay dưới thanh loại tin, kết hợp được với loại tin. phone.py gửi thêm `categories`: số bài từng sản phẩm theo các bộ lọc còn lại. App Mac bản cũ vẫn lọc được nhưng không có số.
+
+26/12/2026 — iPhone xem được Sổ thu chi (Kho → Dữ liệu khác → Sổ thu chi): còn lại, thu, chi, nhập, phí theo tháng hoặc tất cả, lọc Thu/Chi, từng giao dịch theo ngày. Chỉ xem: lệnh `/cash` trong phone.py luôn chỉ đọc, có test. Cần mở lại app Mac để có lệnh này. Đã xem trên Simulator với sổ giả.
+
+26/12/2026 — App iPhone nhận thêm giá, giấu giá, kích thước, khu vực, số điện thoại và các món AI đọc được (phone.py gửi, app cũ và mới đều đọc được). Bài không có chữ, ảnh và bình luận bị ẩn trên iPhone trừ khi đã thả tim, số bài ẩn ghi ở cuối danh sách. "Chưa rõ" đổi thành "Chưa phân loại". Câu trả lời mới của AI hiện ngay ở lần tải sau. Test Python cần Python 3.12, bản 3.10 hỏng 3 test vì không đọc được giờ có đuôi Z. Đã xem trên Simulator với dữ liệu giả, chưa thử với kết quả AI thật.
+
+26/12/2026 — Thiết kế lại toàn bộ giao diện app iPhone (../ios), thêm tab Yêu thích. Phần Mac và cách kết nối giữ nguyên. Đã thử trên Simulator iPhone 16 Pro với dữ liệu giả: ghép nối, xem kho, xóa một ngày, tìm, từng bộ lọc, thả tim, bỏ tim, xóa bài, nền tối. Chưa chạy trên iPhone thật, chưa quét QR thật.
+
+25/12/2026 — Thêm app iPhone ở ../ios (SwiftUI) để xem và quản lí dữ liệu, không thu thập. aquaintel/phone.py mở cổng HTTPS 8767, mặc định tắt, bật ở Đồng bộ → iPhone, ghép nối bằng QR chứa mã và dấu vân tay chứng chỉ. Chỉ có lệnh xem kho, xem bài, thả tim và xóa. Phần kết nối của app đã chạy với máy chủ thật trên dữ liệu giả. App build được cho máy thật và Simulator. Đã xem các màn hình và thử tìm, thả tim, xóa trên Simulator iPhone 16 Pro với dữ liệu giả. Chưa chạy trên iPhone thật, chưa quét QR thật.
+
 25/12/2026 — Mở rộng đồng bộ (aquaintel/shared.py): yêu thích, tên nhóm, mục đang nghe và trạng thái đã đọc, món cần mua, trạng thái Kèo, dự án video (không gồm file), hàng và thông tin shop Fanpage. Thay cho các ghi chú cũ nói những mục này riêng từng máy. Kết nối Page, tin nhắn Fanpage, phiên Facebook và lịch quét vẫn riêng từng máy. Máy chạy bản cũ vẫn đồng bộ các phần cũ. Đổi otool -tV thành -tv trong tests/async_frames.py vì Xcode 16.2 bị treo. Chưa kiểm chứng giữa hai máy thật.
 
 25/12/2026 — Thêm nút tim cho từng bài trong Dữ liệu thị trường và trong hộp chi tiết, cùng tab Yêu thích cạnh Tất cả nhóm. ID bài lưu ở data/favorites.json, riêng từng máy, không đồng bộ. Xóa bài hoặc xóa lượt quét trong Kho dữ liệu vẫn xóa cả bài yêu thích. Trang Thông báo (Kèo, Món đang theo dõi, Mọi bài) cũng có nút tim và dùng chung tab này. Bài từ Khách tiềm năng không có tim vì không nằm trong Dữ liệu. Chưa xem trong WKWebView.
@@ -260,3 +272,36 @@ Thêm đường truyền tự động Syncthing cho LAN và Internet, giữ SSH 
 - Thông báo, Kèo, Cần mua dùng chung loại tin. Bài nhận nhầm là người mua giảm từ 48 còn 14 trên tập nhãn (chia 5 phần).
 - Còn yếu: Chuyện trò chỉ nhận ra 60%, nhiều bài khoe cá ngắn nằm ở Chưa rõ hoặc lẫn vào Tin rao. App chưa đọc ảnh nên bài không chữ luôn là Chưa rõ.
 - Chưa kiểm tra trong AquaIntel.app đang chạy; đã thử giao diện trên bản sao dữ liệu.
+
+### 2026-12-26 · Xem bài trong popup
+
+- Thêm macos/PostWindow.swift. Link nhóm và bài Facebook trong giao diện mở ở popup nổi trên cửa sổ chính, dùng phiên đăng nhập đang chọn. Nút Mở bằng web hoặc Cmd+bấm mở trình duyệt mặc định.
+- Kiểm thử: tests/post_window.sh, mở thử một bài công khai khi chưa đăng nhập. Chưa bấm thử trong AquaIntel.app.
+
+### 2026-12-26 · Xử lý sâu trước khi lưu
+
+- Thêm aquaintel/refine.py. Store.add, Store.refresh và EmbeddedJob.batch đều chạy bước này, nên app Mac, CLI và import-feed lưu cùng một dạng. Bài cũ được xử lý khi đọc, không ghi đè file.
+- Làm sạch: ký tự ẩn, chữ kiểu lạ, "Ẩn bớt", khoảng trắng. Chữ gốc nằm ở raw_text nếu có thay đổi. Nhãn sửa tay gắn với chữ gốc vẫn được dùng.
+- Trường facts: loại tin và độ chắc, giá quy ra đồng, kích thước hồ (cm), độ dày kính, vùng, quận / tỉnh, số điện thoại, issues (no_text, thin, cut, no_price, hidden_price). Sửa luật thì VERSION đổi và facts được đọc lại.
+- Trên bản sao 2.709 bài: tin rao đọc được giá tăng từ 416 lên khoảng 580 trên 1.888. Phần còn lại đa số không ghi giá. 372 bài có kích thước, 807 bài có khu vực, 275 bài có số điện thoại.
+- Đọc mắt bốn mẫu bài, luật được sửa sau mỗi mẫu. Mẫu cuối 80 bài có 2 bài đọc sai giá (số nhà 58/33c, giá che 1tr3xx), đã sửa; chưa đo lại trên mẫu mới. Chưa có bộ nhãn tay cho giá đồ và hồ.
+- Kiểm thử: test_refine.py, toàn bộ test Python và Node, xem trên trình duyệt với bản sao dữ liệu. Chưa quét Facebook thật.
+
+### 2026-12-26 · AI đọc kỹ bài khó
+
+- Thêm aquaintel/deep.py, deep.js, nút Chạy AI trong Kho dữ liệu, POST /deep với action state, count, start, stop. Mô hình qwen3:14b qua Ollama tại 127.0.0.1:11434.
+- Chỉ đọc bài luật chưa hiểu: chưa rõ loại hàng, hoặc tin rao có số mà chưa có giá. Bài trùng chữ đọc một lần. Trên bản sao có 892 bài, khoảng 20–30 giây một bài.
+- data/deep.sqlite giữ câu trả lời gốc theo hash chữ. checked() lọc lại mỗi lần đọc: tên phải có trong bài, giá phải khớp với chữ ghi giá trong bài. Đổi checked() không cần chạy lại AI.
+- AI chỉ điền chỗ trống: loại hàng khi luật để unknown, giá khi chưa có giá nào. Không dùng kind của AI vì đoán mục đích bài kém hơn luật.
+- Ollama đang tắt thì ready() tự mở bằng open -g -a Ollama, đợi tối đa khoảng 30 giây rồi chạy tiếp.
+- caffeinate giữ máy thức, deep.lock chặn hai cửa sổ cùng chạy, tự dừng khi dùng pin hoặc Ollama lỗi 3 lần liền, trả RAM khi xong.
+- Đã đọc tay khoảng 40 bài AI trả lời: 8 bài được thêm giá, đều đúng. Mẫu nhỏ, chưa chạy hết một đêm và chưa thử trong AquaIntel.app.
+
+### 2026-12-26 · Vòng tự học
+
+- Thêm aquaintel/learn.py: study() tính lại toàn bộ luật từ câu trả lời của AI và nhãn sửa tay, rồi lọc bằng VOTES 3, AGREE 0.9, KNOWN 0.7. Lưu lessons, banned, progress trong data/learn.sqlite.
+- Thứ tự xếp loại: nhãn tay, luật có sẵn, AI đọc bài đó, luật tự học. Luật tự học chỉ điền chỗ trống.
+- Nhãn sửa tay cũng được đưa vào câu hỏi cho AI làm ví dụ (tối đa 8 bài, đã che số điện thoại).
+- Tự chạy khi máy rảnh: Runner.watch đọc HIDIdleTime mỗi 5 giây, cờ data/deep_auto, mặc định tắt.
+- Chấm thử trên bản sao: giấu một phần tên hàng khỏi luật, thầy dạy sai 10% thì luật học được đúng 98%, phủ 20% bài bị giấu; thầy sai 25% thì đúng 97%, phủ 6%. Đây là mô phỏng, chưa phải kết quả từ một đêm AI thật.
+- Chưa học: ý mua / bán từ nhãn anh sửa. Phần đó vẫn là mô hình purpose.json.

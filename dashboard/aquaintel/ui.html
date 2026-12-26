@@ -31,6 +31,7 @@
 #detail{border:0;border-radius:16px;padding:0;width:min(980px,94vw);max-height:92dvh;color:inherit;box-shadow:0 20px 80px #1235}
 #detail::backdrop{background:#102e3c77}
 #detail .postHead{position:sticky;top:0;background:white;padding:14px 20px;border-bottom:1px solid #dde9ea}
+#detailSource:not([hidden]){display:inline-block;padding:5px 12px;border:1px solid #006e66;border-radius:9px;background:#006e66;color:white;font-size:13px;text-decoration:none}
 #detailBody{padding:0 20px 16px;overflow-wrap:anywhere;white-space:pre-wrap}
 #detailBody p{margin:12px 0}
 #detailBody .reply{padding:8px 12px;background:#f3f7f8;border-radius:8px;font-size:14px}
@@ -91,6 +92,13 @@ body:has(#detail[open]){overflow:hidden}
 </form>
 <p id="peerStatus" role="status"></p><p id="peerError" role="alert"></p>
 <small>Đồng bộ hai chiều gồm bài viết, bình luận, bài đã ẩn, nhãn thủ công và AI, khách tiềm năng và sổ thu chi. Lịch chạy, phiên đăng nhập và khóa API ở riêng từng máy.</small>
+</section>
+<section id="phone" hidden>
+<h2>iPhone</h2>
+<p>Xem và quản lí dữ liệu trên máy này bằng app AquaIntel trên iPhone. iPhone cần cùng Wi-Fi hoặc cùng mạng VPN, và AquaIntel trên Mac đang mở. Không thu thập được từ iPhone.</p>
+<div id="phonePair" hidden><img id="phoneCode" width="220" height="220" alt="Mã QR ghép nối iPhone" hidden><p>Mở Camera trên iPhone, quét mã rồi bấm mở AquaIntel. Ai có mã này sẽ xem và xóa được dữ liệu, nên đừng gửi cho người khác.</p><small id="phoneHosts"></small></div>
+<div class="actions"><button type="button" class="primary" id="phoneOn">Bật kết nối iPhone</button><button type="button" id="phoneCopy" hidden>Chép mã</button><button type="button" id="phoneReset" hidden>Đổi mã, ngắt máy cũ</button><button type="button" id="phoneOff" hidden>Tắt</button></div>
+<p id="phoneStatus" role="status"></p><p id="phoneError" role="alert"></p>
 </section>
 <section id="peerReview" hidden><h2>Cần chọn phiên bản</h2><p>So sánh trước khi chọn. Sau khi chọn, bấm Đồng bộ ngay để cập nhật các thay đổi.</p><div id="peerConflicts"></div></section>
 </div>
@@ -311,6 +319,13 @@ body:has(#detail[open]){overflow:hidden}
 <div class="table"><table><thead><tr><th>Dòng cá</th><th>Thời gian</th><th>Size</th><th>Giá gốc</th><th>Giá mỗi con</th><th>Ghi chú</th><th>Bằng chứng</th><th>Nguồn</th></tr></thead><tbody id="dealRows"></tbody></table></div></section>
 <div id="storage" hidden>
 <div id="storeTotals"></div>
+<section id="deep"><div class="store-head"><h2>AI đọc kỹ bài khó</h2><button type="button" class="primary" id="deepRun">Chạy AI</button></div>
+<p>AI chạy ngay trên máy này để tìm loại hàng, từng món và giá trong những bài app chưa đọc được. Máy sẽ chậm, nên bật lúc không dùng máy. Dừng lúc nào cũng được, lần sau chạy tiếp.</p>
+<progress id="deepBar" max="1" value="0" hidden aria-label="Tiến độ AI"></progress>
+<p id="deepText" role="status"></p><p id="deepError" role="alert"></p>
+<label class="deep-auto"><input type="checkbox" id="deepAuto"><span><b>Tự chạy khi máy rảnh</b><small>Bắt đầu sau 10 phút không chạm phím, chuột và đang cắm sạc. Anh chạm máy là AI tự dừng.</small></span></label>
+<div id="deepProgress" hidden></div>
+<details id="deepLessons" hidden><summary id="deepLessonsTitle"></summary><small>App rút ra từ bài AI đã đọc và từ nhãn anh sửa. Từ nào sai, bấm Bỏ để app không học lại.</small><div id="deepLessonList"></div></details></section>
 <section>
 <div class="store-head"><h2>Đã lưu theo ngày</h2><div class="store-pick"><select id="storeGroup" aria-label="Lọc theo nhóm"></select><select id="storeAge" aria-label="Chọn nhanh"><option value="">Chọn nhanh…</option><option value="all">Tất cả đang hiện</option><option value="1">Trước hôm nay</option><option value="3">Cũ hơn 3 ngày</option><option value="7">Cũ hơn 7 ngày</option><option value="30">Cũ hơn 30 ngày</option></select></div></div>
 <small>Bài mới là bài lần đầu app thấy trong ngày đó. Mở một ngày để chọn từng lượt quét.</small>
@@ -357,11 +372,11 @@ body:has(#detail[open]){overflow:hidden}
 <select id="categoryFilter" aria-label="Nhóm sản phẩm" hidden></select><select id="intentFilter" aria-label="Kiểu tin rao"></select><select id="timeFilter" aria-label="Khoảng thời gian"><option value="">Mọi thời gian</option><option value="1">24 giờ qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option></select><select id="priceOnlyRows" aria-label="Lọc bài có giá"><option value="">Mọi bài</option><option value="1">Có ghi giá</option></select></div><div class="postHead"><small id="summary" aria-live="polite"></small><div id="downloads" hidden><a href="/posts.csv" download="posts.csv">CSV</a><a href="/posts.json" download="posts.json">JSON</a></div>
 <button id="allShown" hidden></button><button id="clearChoice" hidden>Bỏ chọn</button><button class="danger" id="bulk" hidden></button><div id="pager"><select id="per" aria-label="Số bài mỗi trang"><option value="15">15 bài/trang</option><option value="30" selected>30 bài/trang</option><option value="50">50 bài/trang</option><option value="100">100 bài/trang</option></select>
 <button id="prev" aria-label="Trang trước">‹</button><select id="jump" aria-label="Chọn trang"></select><button id="next" aria-label="Trang sau">›</button></div></div>
-<div class="table"><table><thead><tr><th><label class="subject"><input type="checkbox" id="allPage" aria-label="Chọn tất cả trên trang này" title="Chọn tất cả trên trang này">Nội dung bài</label></th><th class="when" id="timeHead"><button type="button" class="sorter" data-sort="time">Thời gian</button></th><th class="price" id="priceHead"><button type="button" class="sorter" data-sort="price">Giá</button></th><th>Bình luận</th><th>Nguồn</th><th>Xóa</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="table"><table><thead><tr><th><label class="subject"><input type="checkbox" id="allPage" aria-label="Chọn tất cả trên trang này" title="Chọn tất cả trên trang này">Nội dung bài</label></th><th class="source">Nguồn</th><th class="when" id="timeHead"><button type="button" class="sorter" data-sort="time">Thời gian</button></th><th class="price" id="priceHead"><button type="button" class="sorter" data-sort="price">Giá</button></th><th>Bình luận</th><th>Xóa</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="empty">Dán link nhóm và bấm Bắt đầu để xem bài tại đây.</div></section></main>
 <dialog id="confirmDelete" aria-labelledby="deleteTitle"><h2 id="deleteTitle"></h2><p id="deleteDescription">Xóa hẳn khỏi máy này, trong mọi lượt quét. Không lấy lại được, và quét lại nhóm cũng không lưu lại các bài này. Bài gốc trên Facebook vẫn còn.</p><p id="deleteError" role="alert"></p><div class="row"><button id="cancelDelete" autofocus>Hủy</button><button id="applyDelete" class="danger">Xóa vĩnh viễn</button></div></dialog>
-<dialog id="detail" aria-label="Chi tiết bài viết"><div class="postHead"><h2>Chi tiết bài viết</h2><button type="button" id="detailFavorite" class="favorite"><svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg><span id="detailFavoriteText"></span></button><button id="closeDetail">Đóng ×</button></div><details id="classificationEditor" class="classification-editor" hidden><summary>Phân loại &amp; sửa nhãn</summary><small id="classificationStatus"></small><div id="categoryEditor"></div><div id="intentEditor"></div><div class="row"><button type="button" id="saveClassification" class="primary">Lưu nhãn</button><button type="button" id="resetClassification">Đặt lại tự động</button></div><details><summary>Phân loại bằng AI (tùy chọn)</summary><label>OpenAI API key<input id="classifyApiKey" type="password" autocomplete="off" placeholder="API key dùng một lần"></label><small>Gửi nội dung chữ của bài tới OpenAI (đã cố gắng che số điện thoại, email và URL). Không lưu key. Có thể phát sinh phí API.</small><button type="button" id="classifyAI">Phân loại bài này bằng AI</button></details><p id="classificationError" role="alert"></p></details><div id="detailBody"></div></dialog>
-<script src="/sync.js"></script><script src="/accounts.js"></script><script src="/ledger.js"></script><script src="/stock.js"></script><script src="/radar.js"></script><script src="/fanpage.js"></script><script src="/video.js"></script><script src="/deals.js"></script><script src="/seek.js"></script><script src="/listener.js"></script><script src="/storage.js"></script><script>
+<dialog id="detail" aria-label="Chi tiết bài viết"><div class="postHead"><h2>Chi tiết bài viết</h2><button type="button" id="detailFavorite" class="favorite"><svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg><span id="detailFavoriteText"></span></button><a id="detailSource" rel="noopener noreferrer" hidden>Xem bài ↗</a><button id="closeDetail">Đóng ×</button></div><details id="classificationEditor" class="classification-editor" hidden><summary>Phân loại &amp; sửa nhãn</summary><small id="classificationStatus"></small><div id="categoryEditor"></div><div id="intentEditor"></div><div class="row"><button type="button" id="saveClassification" class="primary">Lưu nhãn</button><button type="button" id="resetClassification">Đặt lại tự động</button></div><details><summary>Phân loại bằng AI (tùy chọn)</summary><label>OpenAI API key<input id="classifyApiKey" type="password" autocomplete="off" placeholder="API key dùng một lần"></label><small>Gửi nội dung chữ của bài tới OpenAI (đã cố gắng che số điện thoại, email và URL). Không lưu key. Có thể phát sinh phí API.</small><button type="button" id="classifyAI">Phân loại bài này bằng AI</button></details><p id="classificationError" role="alert"></p></details><div id="detailBody"></div></dialog>
+<script src="/sync.js"></script><script src="/phone.js"></script><script src="/accounts.js"></script><script src="/ledger.js"></script><script src="/stock.js"></script><script src="/radar.js"></script><script src="/fanpage.js"></script><script src="/video.js"></script><script src="/deals.js"></script><script src="/seek.js"></script><script src="/listener.js"></script><script src="/storage.js"></script><script src="/deep.js"></script><script>
 const el=id=>document.getElementById(id)
 const categories={fish:'Cá cảnh',plants:'Cây thủy sinh',invertebrates:'Tôm, tép, ốc',equipment:'Thiết bị',tanks:'Hồ cá',materials:'Vật liệu',consumables:'Vật tư tiêu hao',other:'Khác',unknown:'Chưa xác định'}
 const intents={sell:'Chào bán',buy:'Tìm mua',exchange:'Trao đổi',clearance:'Thanh lý',ask:'Hỏi đáp',share:'Chuyện trò',unknown:'Chưa rõ'}
@@ -471,7 +486,7 @@ function editClassification(row){
  const label=row.classification||{categories:['unknown'],intents:['unknown'],entities:[]}
  el('classificationEditor').hidden=!row.id||!row.classification_key
  el('classificationEditor').open=label.quality==='review'||label.method==='manual'
- el('classificationStatus').textContent=label.method==='manual'?'Đã duyệt thủ công':label.method==='ai'?'AI gợi ý · cần duyệt':label.method==='manual_reuse'?'Gợi ý từ bài giống nội dung đã duyệt · cần kiểm tra':label.quality==='review'?'Local · cần xem lại':'Local · tự nhận diện'
+ el('classificationStatus').textContent=label.method==='manual'?'Đã duyệt thủ công':label.method==='deep'?'AI trên máy gợi ý · cần duyệt':label.method==='learned'?'App tự học được · cần duyệt':label.method==='ai'?'AI gợi ý · cần duyệt':label.method==='manual_reuse'?'Gợi ý từ bài giống nội dung đã duyệt · cần kiểm tra':label.quality==='review'?'Local · cần xem lại':'Local · tự nhận diện'
  labelGroup(el('categoryEditor'),categories,label.categories,label.entities)
  labelGroup(el('intentEditor'),intents,label.intents)
  el('classificationError').textContent='';el('classifyApiKey').value=''
@@ -872,6 +887,7 @@ function priceCell(cell,row,move){
  main.textContent=prices[0]||'—';cell.append(main)
  const note=(text,cls='')=>{const n=document.createElement('small');n.textContent=text;n.className=cls;cell.append(n)}
  if(prices.length>1){note('+'+(prices.length-1)+' giá khác');cell.title=prices.join(' · ')}
+ if(row.price_from)note(row.price_from)
  if(!move)return
  const way=Math.sign(move.value-move.from)
  note((way>0?'▲ từ ':way<0?'▼ từ ':'= ')+move.text+' · '+stamp(move.at,'day').slice(0,5),way>0?'up':way<0?'down':'')
@@ -916,7 +932,20 @@ async function toggleFavorite(row,after=()=>{},say=text=>{if(text)el('summary').
   say('Không lưu được bài yêu thích. Anh thử lại nhé.')
  }finally{favorites.edits++;favorites.pending--}
 }
+// What was read from the text when the post was saved.
+function factsOf(row){
+ const f=row.facts
+ if(!f)return ''
+ return [f.prices?.length&&'Giá: '+[...new Set(f.prices.map(p=>(p.value/1000).toLocaleString('vi-VN')+(p.high?'–'+(p.high/1000).toLocaleString('vi-VN'):'')+'k'+(p.per?'/'+p.per:'')))].join(', '),
+  f.sizes?.length&&'Kích thước: '+f.sizes.map(s=>s.l+'×'+s.w+'×'+s.h+' cm').join(', '),f.glass?.length&&'Kính: '+f.glass.join(', ')+' li',
+  (f.places?.length||f.region)&&'Khu vực: '+(f.places?.length?f.places.join(', '):f.region),f.phones?.length&&'Liên hệ: '+f.phones.join(', '),
+  f.issues?.includes('hidden_price')&&'Người bán giấu giá',f.issues?.includes('cut')&&'Chữ bị cắt giữa chừng'].filter(Boolean).join(' · ')
+}
+const sourceLink=row=>row.url?.startsWith('https://www.facebook.com/groups/')?row.url:''
 function detail(row){
+ const source=sourceLink(row),open=el('detailSource')
+ open.hidden=!source
+ if(source)open.href=source;else open.removeAttribute('href')
  const love=el('detailFavorite'),paint=()=>{showFavorite(love,row);el('detailFavoriteText').textContent=isFavorite(row)?'Đã yêu thích':'Yêu thích'}
  love.onclick=()=>toggleFavorite(row,paint)
  paint()
@@ -929,6 +958,12 @@ function detail(row){
  add('small',dates(row))
  add('p',row.text||'Bài không có chữ')
  if(row.truncated)add('small','Bản lưu bị rút gọn. Xem bài gốc để kiểm tra.')
+ const known=factsOf(row)
+ if(known)add('small',known)
+ if(row.ai_items?.length){
+  add('h3','AI đọc được, nên kiểm tra lại')
+  for(const i of row.ai_items)add('p',[i.name,i.size,i.condition,i.price&&(i.price/1000).toLocaleString('vi-VN')+'k'+(i.unit?'/'+i.unit:'')].filter(Boolean).join(' · '),'pill')
+ }
  for(const text of row.evidence||[])add('p','Giá gốc · '+text,'pill')
  add('h3','Bình luận đã lưu ('+(row.comments?.length||0)+')')
  for(const c of row.comments||[])add('p',(c.published_at?dates({published_at:c.published_at,published_precision:c.published_precision})+'\n':'')+(c.text||'—'),'reply')
@@ -1009,12 +1044,12 @@ function render(rows,canDownload){
  if(names.length){const namesEl=document.createElement('small');namesEl.className='classification-names';namesEl.textContent=names.join(' · ');info.append(badges,namesEl)}else info.append(badges)
  wrap.append(box,favoriteButton(box.value),info);cell.append(wrap)
  tr.onclick=e=>{if(!e.target.closest('a,input,select,.remove,.favorite,.classification-tag'))detail(row)}
+ const sourceCell=tr.insertCell(),source=sourceLink(row)
+ sourceCell.className='source'
+ if(source)sourceCell.append(anchor('Xem bài ↗',source))
  timeCell(tr.insertCell(),row)
  priceCell(tr.insertCell(),row,moves.get(row.id))
  tr.insertCell().textContent=row.comment_count??'—'
- const a=document.createElement('a');a.textContent='Xem bài ↗';a.rel='noopener noreferrer'
- const sourceCell=tr.insertCell()
- if(row.url?.startsWith('https://www.facebook.com/groups/')){a.href=row.url;sourceCell.append(a)}
  const remove=document.createElement('button')
  remove.className='remove';remove.textContent='Xóa';remove.disabled=!editable
  remove.title=editable?'Xóa vĩnh viễn bài này':'Bài đồng bộ từ máy khác. Chọn Tất cả dữ liệu để xóa.'
@@ -1202,14 +1237,14 @@ function route(){
  el('title').textContent=document.title=titles[id]
  el('pick').hidden=['storage','listener','seek','video','cash','stock','radar','fanpage','dbSync'].includes(id)||id==='collect'||(id==='demand'&&el('allGroups').checked)
  el('badge').hidden=['storage','listener','seek','video','cash','stock','radar','fanpage','dbSync'].includes(id)
- if(id==='dbSync')window.openSync()
+ if(id==='dbSync'){window.openSync();window.openPhone?.()}
  if(id==='cash')window.openLedger()
  if(id==='stock')window.openStock?.()
  if(id==='radar')window.openRadar()
  if(id==='fanpage')window.openFanpage?.()
  if(id==='listener')window.openListener?.()
  if(id==='seek')window.openSeek?.()
- if(id==='storage')window.openStorage?.()
+ if(id==='storage'){window.openStorage?.();window.openDeep?.()}
  if(id==='demand')analyse()
  for(const k of ['overview','prices','collect','posts','demand','cash','stock','radar','fanpage','video','dbSync','listener','seek','storage'])el(k).hidden=k!==id&&!(k==='posts'&&posts)
  if(id==='video')window.openVideo?.()

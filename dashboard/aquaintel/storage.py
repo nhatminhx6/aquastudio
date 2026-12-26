@@ -8,6 +8,7 @@ from datetime import datetime
 
 from . import sync as dbsync
 from .__main__ import Store
+from .deep import Answers
 
 # A part is one archive on one day. Hunting keeps adding to the same archive, so it spans several.
 KEPT = (('cash', 'Sổ thu chi', 'cashbook', 'entries'), ('video', 'Dự án video', 'video', 'projects'),
@@ -191,6 +192,7 @@ def remove(root, job, body):
                     old = {r[0] for r in db.execute("SELECT post_id FROM labels WHERE method='local'")}-left
                     db.executemany("DELETE FROM labels WHERE method='local' AND post_id=?", [(i,) for i in old])
                 db.execute('VACUUM')
+        Answers(root/'deep.sqlite').forget(set().union(*(found[w]['ids'] for w in wanted))-left)
         if 'alerts' in names and (root/'listener.sqlite').is_file():
             with closing(sqlite3.connect(root/'listener.sqlite', timeout=15)) as db:
                 with db:
@@ -223,6 +225,7 @@ def erase_posts(root, job, ids):
         for key, (folder, saved) in found.items():
             if ids & saved:
                 erase(folder, ids & saved, saved <= ids, root, shell or key == current)
+        Answers(root/'deep.sqlite').forget(ids)
         for name, query, values in (
                 ('classification', 'DELETE FROM labels WHERE post_id=?', [(i,) for i in ids]),
                 ('listener', "UPDATE alerts SET payload=NULL,seen=1 WHERE source=? OR substr(source,1,length(?)+1)=?||'/'", [(i, i, i) for i in ids])):

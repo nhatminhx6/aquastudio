@@ -241,6 +241,8 @@ body.data-focus>main{width:100%;margin:0;padding:12px 16px}
 #groupProgress small{display:block;font-size:12px;margin-bottom:5px}
 
 #dbSync{max-width:900px}
+#phonePair{margin:12px 0}
+#phonePair img{display:block;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff}
 #peerForm label{display:block;margin-top:14px}
 #peerForm input,#peerForm select{display:block;width:100%;margin:5px 0}
 #peerForm fieldset{border:0;padding:0;margin:0}
@@ -250,6 +252,7 @@ body.data-focus>main{width:100%;margin:0;padding:12px 16px}
 #peerConflicts article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px 0;border-top:1px solid var(--line)}
 #peerConflicts b{grid-column:1/-1}
 #peerConflicts p{white-space:pre-line;overflow-wrap:anywhere}
+body.data-workspace #posts :is(th,td).source{width:106px;text-align:left;padding-inline:10px 16px}
 body.data-workspace #posts :is(th,td).when{width:148px;text-align:left}
 body.data-workspace #posts :is(th,td).price{width:150px;text-align:left;white-space:normal}
 #posts td:is(.when,.price) b{display:block;font-size:16px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}

@@ -168,7 +168,7 @@ Tab **Kho dữ liệu** cho biết mỗi ngày lưu được bao nhiêu bài m�
 
 ### Khung Facebook
 
-Khi quét, Facebook chạy phía sau giao diện nên không chiếm chỗ. Khung chỉ tự hiện khi cần đăng nhập hoặc xác minh, xong thì tự ẩn. Muốn xem quá trình quét, bấm Cmd+Shift+F hoặc menu **Hiển thị**. **Xem bài** và mọi link khác luôn mở bằng trình duyệt mặc định.
+Khi quét, Facebook chạy phía sau giao diện nên không chiếm chỗ. Khung chỉ tự hiện khi cần đăng nhập hoặc xác minh, xong thì tự ẩn. Muốn xem quá trình quét, bấm Cmd+Shift+F hoặc menu **Hiển thị**. **Xem bài** mở bài trong một popup, dùng tài khoản Facebook đang chọn. Bấm **Mở bằng web** trên popup, hoặc giữ Cmd khi bấm **Xem bài**, để mở bằng trình duyệt mặc định. Link ngoài Facebook luôn mở bằng trình duyệt.
 
 ### Ngày giờ của bài
 
@@ -190,6 +190,28 @@ Trong **Thu thập**, chọn **Thu thập định kỳ**, dán 1–10 đường 
 ### Đồng bộ nhiều máy
 
 Mở **Đồng bộ** để chọn Mac mini làm trung tâm và cấu hình từng máy con qua SSH. Xem [hướng dẫn cài đặt, xử lý trùng sổ cũ và xung đột](docs/SYNC.md) trước lần đầu ghép nối.
+
+## Xử lý dữ liệu trước khi lưu
+
+Mỗi bài quét về được làm sạch chữ rồi bóc sẵn giá, kích thước hồ, khu vực và số liên hệ trước khi lưu. App hiểu các cách viết như `2tr450k`, `7xị5`, `6oolua`, `3.0.0`, `=350`, hồ `644` là 60×40×40 cm. Giá bị giấu (`4xx`) được đánh dấu, không đoán. Mở một bài trong Dữ liệu để xem các thông tin này. File JSON / CSV có thêm cột `facts` và chữ gốc `raw_text`. Số điện thoại lấy từ nội dung bài nên cần giữ file xuất riêng tư.
+
+### AI đọc kỹ bài khó
+
+Mở **Kho dữ liệu → Chạy AI** lúc không dùng máy. AI đọc những bài app chưa rõ loại hàng, hoặc tin rao có số mà chưa đọc được giá.
+
+- Chạy bằng Ollama với mô hình `qwen3:14b` ngay trên máy, không gửi bài ra ngoài. Cần khoảng 10 GB RAM, trên Mac M1 mất khoảng 20–30 giây một bài.
+- Bấm Dừng lúc nào cũng được. Bài đã đọc được lưu lại, lần sau chạy tiếp. App giữ máy không ngủ khi AI đang chạy, nhưng gập máy thì vẫn ngủ. Máy chuyển sang pin thì AI tự dừng.
+- Món và giá chỉ được nhận khi chữ và số có thật trong bài. Giá do AI đọc ghi "AI đọc", loại hàng do AI đoán ghi "Cần duyệt". Nhãn anh sửa tay không bị đổi.
+- Kết quả nằm trong `data/deep.sqlite` trên máy này, chưa đồng bộ sang máy khác. Xóa bài thì kết quả của bài đó cũng bị xóa.
+
+### App tự học
+
+Sau mỗi lượt AI và mỗi lần anh sửa nhãn, app rút ra luật mới: từ nào chỉ loại hàng nào, chữ nào viết thay cho nghìn đồng (ví dụ `200ca`). Bài mới có từ đó được xếp ngay, không cần AI đọc.
+
+- Luật chỉ được dùng khi có ít nhất 3 bài khác nhau xác nhận, từ 90% trở lên cùng ý và không trái với bài app đã hiểu. Tên sản phẩm anh nhập khi sửa nhãn được tin ngay.
+- Mỗi lượt AI đọc lại tối đa 20 bài đã xếp theo luật tự học. Luật sai sẽ tự bị bỏ. Anh cũng có thể bấm Bỏ trong danh sách **Đã tự học**.
+- Bật **Tự chạy khi máy rảnh** thì AI bắt đầu sau 10 phút không chạm máy, đang cắm sạc và còn bài chờ. Chạm phím hoặc chuột là dừng. App phải đang mở. Ollama đang tắt thì app tự mở ngầm.
+- Giá và loại hàng tự học ghi "App tự học" và "Cần duyệt". Luật nằm ở `data/learn.sqlite` trên Mac. iPhone chỉ hiện kết quả.
 
 ## Dựng video cá
 

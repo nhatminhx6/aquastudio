@@ -13,6 +13,7 @@ from .prices import fold, quotes, terms
 from .fishprices import fish_quotes
 from .classification import classify
 from .__main__ import Store, group
+from .refine import refine
 
 
 # Hunting reads the newest posts and leaves a group after this many old ones in a row.
@@ -349,6 +350,8 @@ class EmbeddedJob:
                             if hunting:
                                 self.visit(row, known)
                             continue
+                        # Filters, alerts and the archive all read the same cleaned post.
+                        row = refine(dict(row, source=opts['url']))
                         if self.on_rows:
                             self.on_rows([dict(id=pid, text=row.get('text'), url=opts['url']+'posts/'+pid+'/',
                                                comments=row.get('comments') if opts['comments'] else None,

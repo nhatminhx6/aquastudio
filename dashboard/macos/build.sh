@@ -6,7 +6,7 @@ mkdir -p "$dir/MacOS" "$dir/Resources"
 cp macos/AquaIntel.icns "$dir/Resources/AquaIntel.icns"
 cp macos/watermark.png "$dir/Resources/watermark.png"
 # Swap in a finished binary so a running copy keeps its own file.
-swiftc -O -parse-as-library -module-cache-path "${TMPDIR:-/tmp}/aquaintel-modules" macos/App.swift macos/Accounts.swift macos/VideoEngine.swift macos/VideoColor.swift macos/VideoEditor.swift -o "$dir/MacOS/AquaIntel.new"
+swiftc -O -parse-as-library -module-cache-path "${TMPDIR:-/tmp}/aquaintel-modules" macos/App.swift macos/Accounts.swift macos/PostWindow.swift macos/VideoEngine.swift macos/VideoColor.swift macos/VideoEditor.swift -o "$dir/MacOS/AquaIntel.new"
 python3 -I tests/async_frames.py "$dir/MacOS/AquaIntel.new"
 mv -f "$dir/MacOS/AquaIntel.new" "$dir/MacOS/AquaIntel"
 cat > "$dir/Info.plist" <<'PLIST'

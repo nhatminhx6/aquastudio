@@ -15,6 +15,7 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var accounts: Accounts!
     var pane: NSView!
     var video: VideoEditor?
+    var post: PostWindow!
     var script = ""
     var running = ""
     var tries = [String:Int]()
@@ -134,6 +135,7 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         width=pane.widthAnchor.constraint(equalToConstant:680)
         width.isActive=true
         arrange()
+        post=PostWindow(parent:window)
         video=VideoEditor(web:dashboard,window:window,host:base.host!)
         dashboard.load(URLRequest(url:base))
         window.center()
@@ -163,6 +165,7 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
     /// A running scan reloads its group as the new account. Posts already saved are skipped.
     func changeAccount(signIn:Bool) {
+        post.close()
         mountSource()
         idle=0;stalled=0;waiting=0;tries=[:];seenOnPage=[];started=Date();arrived=false
         manual=signIn
@@ -245,8 +248,12 @@ final class Aqua: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         if webView===source, url.scheme=="https", let h=url.host, h=="facebook.com" || h.hasSuffix(".facebook.com") {
             decisionHandler(.allow);return
         }
-        // Every link the user clicks opens in the default browser. The Facebook pane is only for signing in and scanning.
-        if webView===dashboard, url.scheme=="https", action.navigationType == .linkActivated {NSWorkspace.shared.open(url)}
+        // Posts open in a popup, or in the default browser with Cmd held. Every other link goes to the browser.
+        // The Facebook pane is only for signing in and scanning.
+        if webView===dashboard, url.scheme=="https", action.navigationType == .linkActivated {
+            if PostWindow.shows(url) && !action.modifierFlags.contains(.command) {post.open(url,store:accounts.store)}
+            else {NSWorkspace.shared.open(url)}
+        }
         decisionHandler(.cancel)
     }
     func api(_ payload:Object?=nil) async throws -> Object {
