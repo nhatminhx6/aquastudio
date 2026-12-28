@@ -69,6 +69,7 @@ class Facts(TestCase):
         for text, phone in (('lh záloo 09 tám sáu 11 ba ba năm không', '0986113350'), ('lh 0974hai64467', '0974264467'), ('O9o918o844 Tân Bình', '0909180844')):
             self.assertEqual(facts(text)['phones'], [phone])
         self.assertEqual(facts('Bán hồ ở Gò Vấp hoặc Q12')['places'], ['Gò Vấp', 'Quận 12'])
+        self.assertEqual(facts('Hết như hình quận 6.0792812579')['places'], ['Quận 6'])
 
 
 class Entrances(TestCase):

@@ -184,16 +184,21 @@ Trong **Thu thập**, chọn **Thu thập định kỳ**, dán 1–10 đường 
 
 - AquaIntel chạy từng nhóm theo thứ tự. Khi một nhóm hết bài, đạt giới hạn hoặc báo lỗi kết thúc, ứng dụng ghi kết quả và chuyển nhóm. Nếu Facebook yêu cầu đăng nhập hoặc xác minh, hãy hoàn tất trong khung Facebook để tiếp tục.
 - Sau nhóm cuối, ứng dụng chờ đủ số phút đã chọn rồi chạy lại từ đầu. Giữ máy thức và ứng dụng mở. Có thể chuyển sang tab khác hoặc làm việc ở ứng dụng khác che lên AquaIntel. Đừng thu nhỏ hoặc ẩn cửa sổ (Cmd+H), khi đó lượt quét tạm chờ đến lúc mở lại. Khi mở lại app, nhóm đang dở tiếp tục từ dữ liệu đã lưu. Lịch quá hạn chạy một vòng, bỏ qua các kỳ đã lỡ.
+- Bài chép y hệt sang nhóm khác hoặc đăng lại trong 24 giờ chỉ lưu một lần và không báo chuông lại. App coi là trùng khi chữ giống nhau (bỏ qua hoa thường, dấu câu, emoji) và có ảnh chung, hoặc cả hai đều không có ảnh. Cùng chữ nhưng khác ảnh vẫn lưu đủ. Bảng tra nằm ở data/dupes.sqlite, xóa đi thì app tự dựng lại.
 - Mỗi nhóm mỗi vòng có bản lưu riêng khi có bài. Mục Dữ liệu tích lũy gộp bài trùng ID. Số bài của mỗi nhóm có thể bao gồm bài đã gặp ở vòng trước.
 - Chọn **Dừng và tắt lịch** hoặc **Tắt lịch** trước khi sửa lịch hay chạy thủ công. Bài đã lưu được giữ lại.
 
 ### Đồng bộ nhiều máy
+
+Nên để Mac mini giữ toàn bộ dữ liệu, MacBook và iPhone chỉ gọi vào đó: mở `macos/iphone_server.command` trên Mac mini, rồi `macos/client.command` trên MacBook. Các bước nằm ở đầu [docs/SYNC.md](docs/SYNC.md). Cách cũ, mỗi máy một kho, vẫn dùng được:
 
 Mở **Đồng bộ** để chọn Mac mini làm trung tâm và cấu hình từng máy con qua SSH. Xem [hướng dẫn cài đặt, xử lý trùng sổ cũ và xung đột](docs/SYNC.md) trước lần đầu ghép nối.
 
 ## Xử lý dữ liệu trước khi lưu
 
 Mỗi bài quét về được làm sạch chữ rồi bóc sẵn giá, kích thước hồ, khu vực và số liên hệ trước khi lưu. App hiểu các cách viết như `2tr450k`, `7xị5`, `6oolua`, `3.0.0`, `=350`, hồ `644` là 60×40×40 cm. Giá bị giấu (`4xx`) được đánh dấu, không đoán. Mở một bài trong Dữ liệu để xem các thông tin này. File JSON / CSV có thêm cột `facts` và chữ gốc `raw_text`. Số điện thoại lấy từ nội dung bài nên cần giữ file xuất riêng tư.
+
+Khu vực đọc từ chữ trong bài, gồm quận, phường và vài điểm quen (An Phú Đông là Quận 12, VSIP là Bình Dương). Địa danh giữ theo cách gọi trước sáp nhập 2025. Bấm tag hoặc chọn ô Mọi khu vực để lọc; chọn cả tỉnh thì gồm mọi quận. Tag viền `Nhóm TP.HCM` nghĩa là bài không ghi khu vực, chỉ biết nhóm ở đó. Thêm địa danh trong `AREAS` của `aquaintel/places.py`.
 
 ### AI đọc kỹ bài khó
 

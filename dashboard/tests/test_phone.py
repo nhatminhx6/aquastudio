@@ -121,6 +121,19 @@ class PhoneTest(unittest.TestCase):
         self.ask('/favorite', id='7', on=True)
         self.assertEqual([r['id'] for r in self.ask('/posts', favorite=True)[1]['rows']], ['7'])
 
+    def test_filters_by_area(self):
+        (self.root/'group_names.json').write_text(json.dumps(dict(demo='Hội cá cảnh TPHCM')))
+        self.add(('5', dict(text='Bán hồ kv Q12')), ('6', dict(text='Bán hồ Q2, Dĩ An')), ('7', dict(text='Cần mua hồ ở Huế')))
+        self.pair()
+        ids = lambda **body: {r['id'] for r in self.ask('/posts', **body)[1]['rows']}
+        self.assertEqual([ids(area=a) for a in ('TP.HCM', 'TP.HCM/Quận 2', 'Bình Dương', 'Huế', '~TP.HCM', '-')],
+                         [{'5', '6'}, {'6'}, {'6'}, {'7'}, {'1', '2', '3'}, {'1', '2', '3'}])
+        menu = self.ask('/posts', area='Huế')[1]['areas']  # Counts ignore the area already picked.
+        self.assertEqual([(m['name'], [(o['name'], o['count']) for o in m['options']]) for m in menu], [
+            ('TP.HCM', [('Cả TP.HCM', 2), ('Quận 2', 1), ('Quận 12', 1)]), ('Bình Dương', [('Cả Bình Dương', 1), ('Dĩ An', 1)]),
+            ('Tỉnh khác', [('Huế', 1)]), ('Bài không ghi khu vực', [('Tất cả', 3), ('Trong nhóm TP.HCM', 3)])])
+        self.assertEqual(self.ask('/posts', area='Huế')[1]['counts'], dict(want=1))
+
     def test_carries_what_was_read_and_later_answers_of_the_ai(self):
         text = 'Bán hồ 60x40x40 giá 500k Thủ Đức lh 0901234567'
         vague = 'Thanh lý em abcxyz 350 nha mọi người'

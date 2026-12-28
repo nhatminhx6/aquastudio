@@ -57,6 +57,10 @@
    const data=await response.json()
    if(!response.ok)throw Error(data.error)
    role=data.role
+   const mini=role==='mini'
+   get('peerMini').hidden=!mini
+   get('peerForm').hidden=get('peerAbout').hidden=mini
+   if(mini){get('peerStatus').textContent='Đang dùng '+data.host;review([]);return}
    if(fill){
     dirty=false
     get('peerRole').value=role

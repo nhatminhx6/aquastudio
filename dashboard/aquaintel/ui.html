@@ -77,6 +77,7 @@ body:has(#detail[open]){overflow:hidden}
 <div id="dbSync" hidden>
 <section>
 <h2>Kết nối với Mac mini</h2>
+<p id="peerMini" hidden>Máy này đọc và ghi thẳng dữ liệu trên Mac mini, không có kho riêng nên không cần đồng bộ. Muốn quét Facebook thì mở AquaIntel trên Mac mini.</p>
 <form id="peerForm">
 <label>Vai trò máy này<select id="peerRole"><option value="off">Tắt đồng bộ</option><option value="hub">Trung tâm · Mac mini</option><option value="client">Máy con</option></select></label>
 <div id="peerHub" hidden><p>Bật Remote Login trên Mac mini và cấp quyền SSH cho tài khoản của anh. Nhập đường dẫn này trên từng máy con.</p><code id="peerFolder"></code></div>
@@ -91,10 +92,11 @@ body:has(#detail[open]){overflow:hidden}
 <div class="actions"><button class="primary" id="peerSave">Lưu cấu hình</button><button type="button" id="peerRun" hidden>Đồng bộ ngay</button></div>
 </form>
 <p id="peerStatus" role="status"></p><p id="peerError" role="alert"></p>
-<small>Đồng bộ hai chiều gồm bài viết, bình luận, bài đã ẩn, nhãn thủ công và AI, khách tiềm năng và sổ thu chi. Lịch chạy, phiên đăng nhập và khóa API ở riêng từng máy.</small>
+<small id="peerAbout">Đồng bộ hai chiều gồm bài viết, bình luận, bài đã ẩn, nhãn thủ công và AI, khách tiềm năng và sổ thu chi. Lịch chạy, phiên đăng nhập và khóa API ở riêng từng máy.</small>
 </section>
 <section id="phone" hidden>
 <h2>iPhone</h2>
+<p>Chỉ dành cho app iPhone bản cũ. Bản mới gọi thẳng Mac mini, bật bằng file macos/iphone_server.command.</p>
 <p>Xem và quản lí dữ liệu trên máy này bằng app AquaIntel trên iPhone. iPhone cần cùng Wi-Fi hoặc cùng mạng VPN, và AquaIntel trên Mac đang mở. Không thu thập được từ iPhone.</p>
 <div id="phonePair" hidden><img id="phoneCode" width="220" height="220" alt="Mã QR ghép nối iPhone" hidden><p>Mở Camera trên iPhone, quét mã rồi bấm mở AquaIntel. Ai có mã này sẽ xem và xóa được dữ liệu, nên đừng gửi cho người khác.</p><small id="phoneHosts"></small></div>
 <div class="actions"><button type="button" class="primary" id="phoneOn">Bật kết nối iPhone</button><button type="button" id="phoneCopy" hidden>Chép mã</button><button type="button" id="phoneReset" hidden>Đổi mã, ngắt máy cũ</button><button type="button" id="phoneOff" hidden>Tắt</button></div>
@@ -369,7 +371,7 @@ body:has(#detail[open]){overflow:hidden}
 <section id="posts" aria-label="Danh sách bài đã thu thập" hidden>
 <div id="kindTabs" role="group" aria-label="Lọc theo loại tin"></div><div id="categoryTabs" role="group" aria-label="Lọc nhanh theo nhóm sản phẩm"></div>
 <div class="tools"><input id="search" type="search" aria-label="Tìm bài và bình luận" placeholder="Tìm nhiều món, cách nhau bằng dấu phẩy…">
-<select id="categoryFilter" aria-label="Nhóm sản phẩm" hidden></select><select id="intentFilter" aria-label="Kiểu tin rao"></select><select id="timeFilter" aria-label="Khoảng thời gian"><option value="">Mọi thời gian</option><option value="1">24 giờ qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option></select><select id="priceOnlyRows" aria-label="Lọc bài có giá"><option value="">Mọi bài</option><option value="1">Có ghi giá</option></select></div><div class="postHead"><small id="summary" aria-live="polite"></small><div id="downloads" hidden><a href="/posts.csv" download="posts.csv">CSV</a><a href="/posts.json" download="posts.json">JSON</a></div>
+<select id="categoryFilter" aria-label="Nhóm sản phẩm" hidden></select><select id="intentFilter" aria-label="Kiểu tin rao"></select><select id="placeFilter" aria-label="Khu vực"><option value="">Mọi khu vực</option></select><select id="timeFilter" aria-label="Khoảng thời gian"><option value="">Mọi thời gian</option><option value="1">24 giờ qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option></select><select id="priceOnlyRows" aria-label="Lọc bài có giá"><option value="">Mọi bài</option><option value="1">Có ghi giá</option></select></div><div class="postHead"><small id="summary" aria-live="polite"></small><div id="downloads" hidden><a href="/posts.csv" download="posts.csv">CSV</a><a href="/posts.json" download="posts.json">JSON</a></div>
 <button id="allShown" hidden></button><button id="clearChoice" hidden>Bỏ chọn</button><button class="danger" id="bulk" hidden></button><div id="pager"><select id="per" aria-label="Số bài mỗi trang"><option value="15">15 bài/trang</option><option value="30" selected>30 bài/trang</option><option value="50">50 bài/trang</option><option value="100">100 bài/trang</option></select>
 <button id="prev" aria-label="Trang trước">‹</button><select id="jump" aria-label="Chọn trang"></select><button id="next" aria-label="Trang sau">›</button></div></div>
 <div class="table"><table><thead><tr><th><label class="subject"><input type="checkbox" id="allPage" aria-label="Chọn tất cả trên trang này" title="Chọn tất cả trên trang này">Nội dung bài</label></th><th class="source">Nguồn</th><th class="when" id="timeHead"><button type="button" class="sorter" data-sort="time">Thời gian</button></th><th class="price" id="priceHead"><button type="button" class="sorter" data-sort="price">Giá</button></th><th>Bình luận</th><th>Xóa</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -399,6 +401,47 @@ for(const [id,values,label] of [['categoryFilter',marketCategories,'Mọi nhóm 
  select.onchange=()=>changePage(0)
 }
 el('categoryFilter').add(new Option('Yêu thích','favorite'),1)
+// Areas are "Tỉnh" or "Tỉnh/Quận", read from the post. A province also finds its districts.
+const areasOf=r=>r.facts?.areas||[]
+const areaName=a=>a.split('/').pop()
+// "-" finds posts that name no place, "~Tỉnh" those of them in a group of that province.
+const inPlace=(r,place)=>!place||(place==='-'?!areasOf(r).length:place[0]==='~'?r.group_area===place.slice(1):areasOf(r).some(a=>a===place||a.startsWith(place+'/')))
+function placeOptions(rows,selected){
+ const found=new Map(),keys=new Set(rows.flatMap(r=>areasOf(r).flatMap(a=>[a.split('/')[0],a])))
+ for(const r of rows)if(r.group_area)keys.add('~'+r.group_area)
+ keys.add('-')
+ if(selected){keys.add(selected);if(!'-~'.includes(selected[0]))keys.add(selected.split('/')[0])}
+ for(const key of keys)found.set(key,rows.filter(r=>inPlace(r,key)).length)
+ const districts=p=>[...keys].filter(k=>k.startsWith(p+'/')).sort((a,b)=>areaName(a).localeCompare(areaName(b),'vi',{numeric:true}))
+ const provinces=[...keys].filter(k=>!'-~'.includes(k[0])&&!k.includes('/')).sort((a,b)=>found.get(b)-found.get(a)||a.localeCompare(b,'vi'))
+ const option=(key,text)=>({key,text:text+' ('+found.get(key)+')'})
+ const large=provinces.filter(p=>districts(p).length),small=provinces.filter(p=>!districts(p).length)
+ return [...large.map(p=>({label:p,options:[option(p,'Cả '+p),...districts(p).map(k=>option(k,areaName(k)))]})),
+  ...(small.length?[{label:'Tỉnh khác',options:small.map(p=>option(p,p))}]:[]),
+  {label:'Bài không ghi khu vực',options:[option('-','Tất cả'),...[...keys].filter(k=>k[0]==='~').map(k=>option(k,'Trong nhóm '+k.slice(1)))]}]
+}
+let placeKey=''
+function renderPlaces(rows){
+ const select=el('placeFilter'),selected=select.value,groups=placeOptions(rows,selected),key=JSON.stringify(groups)
+ if(placeKey===key)return
+ placeKey=key
+ select.replaceChildren(new Option('Mọi khu vực',''),...groups.map(g=>{
+  const group=document.createElement('optgroup');group.label=g.label
+  group.append(...g.options.map(o=>new Option(o.text,o.key)));return group
+ }))
+ select.value=selected
+}
+function placeTags(row){
+ const hint=!areasOf(row).length&&['offer','want'].includes(kindOf(row))&&row.group_area
+ return (hint?['~'+hint]:areasOf(row)).map(key=>{
+  const tag=document.createElement('button');tag.type='button';tag.className='classification-tag place-tag'+(hint?' hint':'')
+  tag.textContent=hint?'Nhóm '+hint:/^(TP\.HCM|Hà Nội)\//.test(key)||!key.includes('/')?areaName(key):areaName(key)+', '+key.split('/')[0]
+  tag.title=hint?'Bài không ghi khu vực. Nhóm này ở '+hint+'.':'Lọc: '+key.split('/').reverse().join(', ')
+  // The menu may not list this place under the current filters.
+  tag.onclick=e=>{e.stopPropagation();const select=el('placeFilter');if(![...select.options].some(o=>o.value===key))select.add(new Option(areaName(key),key));select.value=key;changePage(0)}
+  return tag
+ })
+}
 function selectCategory(key){
  el('categoryFilter').value=key
  changePage(0)
@@ -656,8 +699,8 @@ async function sync(action='state'){
  const edits=favorites?.edits
  const resp=await fetch('/'+action,action==='state'?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(opt)})
  const s=await resp.json()
- if(!resp.ok){el('error').textContent=s.error;return}
- if(action!=='state')el('error').textContent=''
+ if(!resp.ok){el('error').textContent=s.error;lostContact=action==='state';return}
+ if(action!=='state'||lostContact){el('error').textContent='';lostContact=false}
  if(['start','schedule'].includes(action)&&opt.survey==='demand')el('species').value=opt.keywords
 
  if(s.options&&(first||action==='resume'))for(const k of Object.keys(opt)){
@@ -723,7 +766,7 @@ async function sync(action='state'){
  wasDone=s.downloads
  }catch{el('error').textContent='Không xử lý được yêu cầu. Kiểm tra dữ liệu và kết nối.'}finally{busy=false;if(queuedAction){const next=queuedAction;queuedAction='';sync(next)}}
 }
-let live={rows:[]},archived=[],wasDone=false
+let live={rows:[]},archived=[],wasDone=false,lostContact=false
 async function listArchives(){
  const select=el('history'),pick=select.value
  const keys=await (await fetch('/archives')).json()
@@ -975,7 +1018,7 @@ function render(rows,canDownload){
  const archive=el('history').value
  const query=el('search').value.trim().toLowerCase()
  const size=Number(el('per').value)
- const contextKey=JSON.stringify([page(),archive,query,el('categoryFilter').value,el('intentFilter').value,kindFilter,el('timeFilter').value,el('priceOnlyRows').value,sorting])
+ const contextKey=JSON.stringify([page(),archive,query,el('categoryFilter').value,el('intentFilter').value,kindFilter,el('placeFilter').value,el('timeFilter').value,el('priceOnlyRows').value,sorting])
  if(scope!==contextKey){scope=contextKey;offsetPage=0}
  const editable=!!collectionKey()&&!collectionKey().startsWith('mirror/')
  const selectionKey=JSON.stringify([scope,collectionKey(),editable])
@@ -995,11 +1038,15 @@ function render(rows,canDownload){
  const matching=rows.filter(r=>(!el('intentFilter').value||intentOf(r).includes(el('intentFilter').value))).filter(r=>alike.has(String(r.id))||[r.id,r.product,r.text,...(r.classification?.entities||[]).map(e=>e.name),...(r.comments||[]).map(c=>c.text)].join(' ').toLowerCase().includes(query))
  const since=el('timeFilter').value?Date.now()-Number(el('timeFilter').value)*864e5:0
  const dated=matching.filter(r=>timeOf(r)>=since&&(!el('priceOnlyRows').value||pricesOf(r).length))
- renderKindTabs(dated)
- const inTime=dated.filter(r=>!activeKind()||kindOf(r)===activeKind())
+ const place=el('placeFilter').value,here=dated.filter(r=>inPlace(r,place))
+ renderKindTabs(here)
+ const ofKind=r=>!activeKind()||kindOf(r)===activeKind()
+ const inTime=here.filter(ofKind)
  renderCategoryTabs(inTime)
  const selectedCategory=el('categoryFilter').value
- const shown=sorted(inTime.filter(r=>!selectedCategory||(selectedCategory==='favorite'?isFavorite(r):categoryOf(r).includes(selectedCategory))))
+ const ofCategory=r=>!selectedCategory||(selectedCategory==='favorite'?isFavorite(r):categoryOf(r).includes(selectedCategory))
+ renderPlaces(dated.filter(r=>ofKind(r)&&ofCategory(r)))
+ const shown=sorted(inTime.filter(ofCategory))
  shownIds=shown.map(r=>String(r.id))
  const moves=priceMoves(rows)
  for(const b of document.querySelectorAll('.sorter')){
@@ -1037,7 +1084,7 @@ function render(rows,canDownload){
  const info=document.createElement('div');info.className='post-content';info.append(preview)
  const badges=document.createElement('div');badges.className='classification-badges'
  for(const key of categoryOf(row)){const tag=document.createElement('button');tag.type='button';tag.className='classification-tag';tag.dataset.category=key;tag.textContent=marketCategories[key]||key;tag.title='Lọc: '+tag.textContent;tag.onclick=e=>{e.stopPropagation();selectCategory(key)};badges.append(tag)}
- badges.prepend(kindTag(row))
+ badges.prepend(kindTag(row),...placeTags(row))
  for(const key of intentOf(row)){if(!['exchange','clearance'].includes(key))continue;const span=document.createElement('span');span.className='classification-intent';span.textContent=intents[key];badges.append(span)}
  if(row.classification?.quality==='review'){const span=document.createElement('span');span.className='classification-intent';span.textContent='Cần duyệt';badges.append(span)}
  const names=(row.classification?.entities||[]).map(e=>e.name).slice(0,3)
@@ -1069,7 +1116,7 @@ function anchor(label,href){
 }
 function postLink(row,label){
  const a=anchor(label,'#posts')
- a.onclick=()=>{el('categoryFilter').value='';kindFilter=el('intentFilter').value=el('timeFilter').value=el('priceOnlyRows').value='';el('search').value=row.id}
+ a.onclick=()=>{el('categoryFilter').value='';kindFilter=el('intentFilter').value=el('placeFilter').value=el('timeFilter').value=el('priceOnlyRows').value='';el('search').value=row.id}
  return a
 }
 function line(body,...values){
@@ -1088,7 +1135,7 @@ function dashboard(rows){
  for(const [key,label] of Object.entries(marketCategories)){
   const button=document.createElement('button'),value=document.createElement('strong')
   value.textContent=rows.filter(r=>categoryOf(r).includes(key)).length;button.append(label,value)
-  button.onclick=()=>{el('categoryFilter').value=key;kindFilter=el('intentFilter').value=el('timeFilter').value=el('priceOnlyRows').value='';el('search').value='';location.hash='posts';route()}
+  button.onclick=()=>{el('categoryFilter').value=key;kindFilter=el('intentFilter').value=el('placeFilter').value=el('timeFilter').value=el('priceOnlyRows').value='';el('search').value='';location.hash='posts';route()}
   el('categoryCounts').append(button)
  }
  el('context').textContent=!rows.length?'Chưa có dữ liệu. Mở Thu thập để thêm nhóm Facebook.':
@@ -1096,7 +1143,7 @@ function dashboard(rows){
  for(const k of ['cards','top','preview','dealRows'])el(k).replaceChildren()
  for(const [name,num,target] of [['Bài đã lưu',rows.length,'posts'],['Tin tìm mua cá',tagged?buy.length:'—','buy'],['Tin chào bán cá',tagged?sell.length:'—','sell'],['Dòng giá cá',offers.length||'—','prices']]){
  const button=document.createElement('button'),value=document.createElement('strong')
- value.textContent=num;button.append(name,value);button.onclick=()=>{el('search').value='';el('categoryFilter').value=['buy','sell'].includes(target)?'fish':'';kindFilter=el('intentFilter').value=el('timeFilter').value=el('priceOnlyRows').value='';location.hash=target}
+ value.textContent=num;button.append(name,value);button.onclick=()=>{el('search').value='';el('categoryFilter').value=['buy','sell'].includes(target)?'fish':'';kindFilter=el('intentFilter').value=el('placeFilter').value=el('timeFilter').value=el('priceOnlyRows').value='';location.hash=target}
  el('cards').append(button)
  }
  for(const r of buy.slice(0,6)){
@@ -1290,7 +1337,7 @@ function lookUp(query,count){
  },250)
 }
 el('search').oninput=()=>render(current(),!el('history').value?live.downloads:true)
-for(const id of ['timeFilter','priceOnlyRows'])el(id).onchange=()=>changePage(0)
+for(const id of ['placeFilter','timeFilter','priceOnlyRows'])el(id).onchange=()=>changePage(0)
 document.querySelectorAll('.sorter').forEach(b=>b.onclick=()=>{
  sorting={by:b.dataset.sort,down:sorting.by===b.dataset.sort?!sorting.down:true}
  changePage(0)

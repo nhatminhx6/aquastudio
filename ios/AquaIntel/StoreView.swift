@@ -37,7 +37,7 @@ struct StoreView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         HStack(spacing: 8) {
                             Circle().fill(failure == nil ? Paint.bright : Paint.want).frame(width: 8, height: 8)
-                            Text(failure == nil ? "\(mac.pairing?.name ?? "Mac"), cập nhật \(Show.time(loaded))" : "Mất kết nối, dữ liệu lúc \(Show.time(loaded))")
+                            Text(failure == nil ? "\(Mac.name), cập nhật \(Show.time(loaded))" : "Mất kết nối, dữ liệu lúc \(Show.time(loaded))")
                                 .font(.subheadline).foregroundStyle(Paint.deepText).lineLimit(1)
                         }
                         .padding(.leading, 4).fixedSize()

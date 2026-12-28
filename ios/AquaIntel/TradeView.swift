@@ -6,6 +6,7 @@ final class Trade {
     private(set) var entries: [Entry]?
     private(set) var stock: Stock?
     private(set) var failure: String?
+    private(set) var loaded = Date.now
 
     /// Returns what to tell the user when older data is still on screen.
     func load(_ mac: Mac) async -> String? {
@@ -14,7 +15,7 @@ final class Trade {
             async let book: Cashbook = mac.call("/cash")
             async let fish: Stock = mac.call("/stock")
             let (rows, kept) = try await (book.rows, fish)
-            (entries, stock, failure) = (rows, kept, nil)
+            (entries, stock, failure, loaded) = (rows, kept, nil, .now)
         } catch {
             guard let text = words(error) else { return nil }
             failure = text
@@ -77,7 +78,7 @@ struct TradeView: View {
                 }
             }
         }
-        .task { await load() }
+        .task(id: mac.changes) { await load() }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .entry(let draft): EntryForm(draft: draft, trade: trade)
@@ -96,7 +97,8 @@ struct TradeView: View {
                 Text("Buôn bán").font(.largeTitle.bold()).tracking(-0.8).accessibilityAddTraits(.isHeader)
                 Spacer()
                 months(entries, stock)
-            }.bare(8, 8)
+            }.bare(8, 0)
+            Updated(at: trade.loaded, failed: trade.failure != nil).bare(0, 10)
             Picker("Phần", selection: $fishy) { Text("Sổ thu chi").tag(false); Text("Kho cá").tag(true) }
                 .pickerStyle(.segmented).controlSize(.large).bare(0, 18)
             if fishy { kept(stock) } else { book(entries) }

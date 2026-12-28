@@ -24,6 +24,7 @@ from urllib.parse import urlencode
 from .classification import KINDS
 from .ledger import ledger
 from .native import group_names
+from .prices import fold
 from .refine import money
 from .stock import stock
 from .storage import erase_posts, storage
@@ -94,16 +95,37 @@ def read_from(row):
                for i in row.get('ai_items') or []])
 
 
+def area_keys(row):
+    """Every choice in the area menu that finds this post, as in ui.html: a province also finds its districts,
+    "-" the posts that name no place, "~Tỉnh" those of them in a group of that province."""
+    areas = (row.get('facts') or {}).get('areas') or []
+    if areas:
+        return {a.split('/')[0] for a in areas} | set(areas)
+    return {'-'} | ({'~'+row['group_area']} if row.get('group_area') else set())
+
+
+def area_menu(counts):
+    """Provinces with the most posts first. Those without districts share the group that has no name of its own."""
+    option = lambda key, name: dict(id=key, name=name, count=counts[key])
+    numbered = lambda key: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', fold(key))]
+    named = sorted((k for k in counts if k[0] not in '-~' and '/' not in k), key=lambda k: (-counts[k], fold(k)))
+    inside = {p: sorted((k for k in counts if k.startswith(p+'/')), key=numbered) for p in named}
+    menu = [dict(name=p, options=[option(p, 'Cả '+p), *(option(k, k.split('/')[1]) for k in inside[p])]) for p in named if inside[p]]
+    menu += [dict(name='Tỉnh khác', options=[option(p, p) for p in named if not inside[p]]),
+             dict(name='Bài không ghi khu vực', options=[option(k, 'Trong nhóm '+k[1:] if k[0] == '~' else 'Tất cả') for k in sorted(k for k in counts if k[0] in '-~')])]
+    return [m for m in menu if m['options']]
+
+
 def posts(rows, names, starred, body):
     words = [w.strip().casefold() for w in str(body.get('query') or '').split(',') if w.strip()]
-    category, group, days, wanted = (body.get(k) for k in ('category', 'group', 'days', 'kind'))
+    category, group, days, wanted, area = (body.get(k) for k in ('category', 'group', 'days', 'kind', 'area'))
     offset, limit = body.get('offset', 0), body.get('limit', 30)
     if type(offset) is not int or type(limit) is not int or offset < 0 or not 1 <= limit <= 100 or (days is not None and type(days) is not int):
         raise ValueError('Yêu cầu không hợp lệ.')
     starred = set(starred)
     shown = [r for r in rows if not blank(r) or str(r['id']) in starred]
     groups = Counter(map(slug, shown))
-    found, counts, categories = [], {}, Counter()
+    found, counts, categories, areas = [], {}, Counter(), Counter()
     for row in shown:
         if (group and slug(row) != group
                 or body.get('favorite') and str(row['id']) not in starred or days and not recent(row, days)):
@@ -115,14 +137,18 @@ def posts(rows, names, starred, body):
                 continue
         # Each count shows what its own button would give, with the other filters as they are.
         product, purpose = not category or category in row['market_categories'], not wanted or kind(row) == wanted
-        if product:
+        keys = area_keys(row)
+        here = not area or area in keys
+        if product and here:
             counts[kind(row)] = counts.get(kind(row), 0)+1
-        if purpose:
+        if purpose and here:
             categories.update(set(row['market_categories']))
         if product and purpose:
-            found.append(row)
+            areas.update(keys)
+            if here:
+                found.append(row)
     found.sort(key=moment, reverse=True)
-    return dict(total=len(found), counts=counts, categories=categories, blank=len(rows)-len(shown), groups=[dict(id=g, name=names.get(g) or 'Nhóm '+g, count=n)
+    return dict(total=len(found), counts=counts, categories=categories, areas=area_menu(areas), blank=len(rows)-len(shown), groups=[dict(id=g, name=names.get(g) or 'Nhóm '+g, count=n)
                                                          for g, n in groups.most_common() if g], rows=[dict(
         id=str(r['id']), url=r.get('url') or '', text=r.get('text') or '', group=names.get(slug(r)) or slug(r),
         kind=kind(r), categories=r['market_categories'], favorite=str(r['id']) in starred,
@@ -148,10 +174,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
+    def allowed(self):
+        given = (self.headers.get('Authorization') or '').encode()
+        return nearby(self.client_address[0]) and hmac.compare_digest(given, b'Bearer '+self.server.token.encode())
+
     def do_POST(self):
         phone = self.server.phone
-        given = (self.headers.get('Authorization') or '').encode()
-        if not nearby(self.client_address[0]) or not hmac.compare_digest(given, b'Bearer '+self.server.token.encode()):
+        if not self.allowed():
             return self.reply(dict(error='Mã ghép nối không còn đúng. Quét lại mã trên Mac.'), 401)
         try:
             size = int(self.headers.get('Content-Length', 0))
@@ -174,13 +203,60 @@ class Server(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
-class Phone:
+class Desk:
+    """Answers what a phone asks, whichever door it came through."""
+    def __init__(self, root, job):
+        self.root, self.job = root, job
+        self.reading = threading.Lock()
+        self.cache = (None, [])
+
+    def stamp(self):
+        from . import ui
+        files = [self.root/n for n in ('aggregate_excluded.json', 'classification.sqlite', 'learn.sqlite')]
+        mirrors, hidden = ui.dbsync.remote_index(self.root)
+        answers = self.root/'deep.sqlite'  # Grows while the AI reads.
+        return ([(k, (f/'posts.json').stat().st_mtime_ns) for k, f in ui.archives().items()]
+                + [('deep', answers.stat().st_mtime_ns if answers.is_file() else 0)], mirrors, hidden,
+                [f.stat().st_mtime_ns if f.is_file() else 0 for f in files])
+
+    def rows(self):
+        from . import ui
+        with self.reading:
+            if self.cache[0] is None or self.cache[0] != self.stamp():
+                before = self.stamp()
+                rows = ui.classify_rows(ui.aggregate_rows())
+                after = self.stamp()  # Labelling writes its own file. Posts that changed meanwhile are read again.
+                self.cache = (after if before[:3] == after[:3] else None, rows)
+            return self.cache[1]
+
+    def answer(self, path, body):
+        from . import ui
+        if path == '/hello':  # Lets the phone find which address answers before it asks for real work.
+            return dict(ok=True)
+        if path == '/storage':
+            return dict(storage(self.root, self.job, body, self.rows), groupNames=group_names(self.root)) \
+                if body.get('action', 'list') != 'check' else storage(self.root, self.job, body, self.rows)
+        if path == '/posts':
+            return posts(self.rows(), group_names(self.root), ui.favorites(), body)
+        if path in ('/cash', '/stock'):  # The same book and the same rules as on the Mac.
+            request = dict(body, action=body.get('action', 'list'))
+            file = self.root/'cashbook.sqlite'
+            return stock(file, request) if path == '/stock' else dict(rows=ledger(file, request))
+        if path == '/favorite':
+            ui.set_favorite(body['id'], body['on'])
+            return dict(ok=True)
+        if path == '/delete':
+            erase_posts(self.root, self.job, body['ids'])
+            return dict(ok=True)
+        return None
+
+
+class Phone(Desk):
     def __init__(self, root, job, port=PORT):
-        self.root, self.job, self.port = root, job, port
-        self.lock, self.reading = threading.Lock(), threading.Lock()
+        super().__init__(root, job)
+        self.port, self.lock = port, threading.Lock()
         self.server = None
         self.error = ''
-        self.cache = (None, [])
         self.file, self.pem = root/'phone.json', root/'phone.pem'
         with self.lock:
             if self.config().get('on'):
@@ -255,43 +331,3 @@ class Phone:
             name, hosts = computer()
             return dict(on=True, error='', name=name, hosts=hosts, link='aquaintel://pair?'+urlencode(dict(
                 h=','.join(hosts), p=self.server.server_port, t=self.server.token, c=self.certificate(), n=name)))
-
-    def stamp(self):
-        from . import ui
-        files = [self.root/n for n in ('aggregate_excluded.json', 'classification.sqlite', 'learn.sqlite')]
-        mirrors, hidden = ui.dbsync.remote_index(self.root)
-        answers = self.root/'deep.sqlite'  # Grows while the AI reads.
-        return ([(k, (f/'posts.json').stat().st_mtime_ns) for k, f in ui.archives().items()]
-                + [('deep', answers.stat().st_mtime_ns if answers.is_file() else 0)], mirrors, hidden,
-                [f.stat().st_mtime_ns if f.is_file() else 0 for f in files])
-
-    def rows(self):
-        from . import ui
-        with self.reading:
-            if self.cache[0] is None or self.cache[0] != self.stamp():
-                before = self.stamp()
-                rows = ui.classify_rows(ui.aggregate_rows())
-                after = self.stamp()  # Labelling writes its own file. Posts that changed meanwhile are read again.
-                self.cache = (after if before[:3] == after[:3] else None, rows)
-            return self.cache[1]
-
-    def answer(self, path, body):
-        from . import ui
-        if path == '/hello':  # Lets the phone find which address answers before it asks for real work.
-            return dict(ok=True)
-        if path == '/storage':
-            return dict(storage(self.root, self.job, body, self.rows), groupNames=group_names(self.root)) \
-                if body.get('action', 'list') != 'check' else storage(self.root, self.job, body, self.rows)
-        if path == '/posts':
-            return posts(self.rows(), group_names(self.root), ui.favorites(), body)
-        if path in ('/cash', '/stock'):  # The same book and the same rules as on the Mac.
-            request = dict(body, action=body.get('action', 'list'))
-            file = self.root/'cashbook.sqlite'
-            return stock(file, request) if path == '/stock' else dict(rows=ledger(file, request))
-        if path == '/favorite':
-            ui.set_favorite(body['id'], body['on'])
-            return dict(ok=True)
-        if path == '/delete':
-            erase_posts(self.root, self.job, body['ids'])
-            return dict(ok=True)
-        return None

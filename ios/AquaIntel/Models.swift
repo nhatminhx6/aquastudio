@@ -72,12 +72,20 @@ struct Page: Decodable {
         let id, name: String
         let count: Int
     }
+    /// One province with its districts, or places that have none.
+    struct Region: Decodable, Identifiable, Hashable {
+        let name: String
+        let options: [Group]
+        var id: String { name }
+    }
     let total: Int
     /// Posts left out because nothing of them was saved.
     let blank: Int?
     let counts: [String: Int]
     /// Posts of each product. Older Macs do not send it.
     let categories: [String: Int]?
+    /// Where the posts say they are. Older Macs do not send it.
+    let areas: [Region]?
     let groups: [Group]
     let rows: [Post]
 }
@@ -137,6 +145,16 @@ enum Names {
         ("invertebrates", "Tôm, tép, ốc"), ("materials", "Vật liệu"), ("consumables", "Vật tư tiêu hao"),
         ("other", "Khác"), ("unknown", "Chưa xác định")]
     static func category(_ id: String) -> String { categories.first { $0.id == id }?.name ?? id }
+
+    /// "TP.HCM/Quận 12", "-" for posts that name no place, or "~TP.HCM" for those of them in a group there.
+    static func area(_ id: String) -> String {
+        switch id.first {
+        case nil: "Mọi khu vực"
+        case "-": "Không ghi khu vực"
+        case "~": "Nhóm " + id.dropFirst()
+        default: String(id.split(separator: "/").last ?? "")
+        }
+    }
 
     static let kinds: [(id: String, name: String)] = [
         ("want", "Cần mua"), ("offer", "Rao bán"), ("question", "Hỏi đáp"), ("talk", "Chuyện trò"), ("unsure", "Chưa phân loại")]

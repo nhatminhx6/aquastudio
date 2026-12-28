@@ -89,17 +89,23 @@ class Store:
 
 
 async def run(args: argparse.Namespace) -> int:
-    store = None
+    store = dupes = None
     config = vars(args).copy()
     if args.cmd == 'collect':
         folder = Path(config.pop('output')) / args.url / ('comments' if args.comments else 'posts')
         if args.public:
             folder = folder / 'public'
         store = Store(folder)
+        data = ROOT / 'data'
+        if folder.resolve().is_relative_to(data):
+            from .dupes import opened
+            dupes = opened(data)
         config['seen'] = sorted(store.ids)
         if len(store.ids) >= args.limit:
             store.export()
             store.db.close()
+            if dupes:
+                dupes.close()
             return 0
     proc = None
     try:
@@ -109,7 +115,11 @@ async def run(args: argparse.Namespace) -> int:
         assert proc.stdout
         async for line in proc.stdout:
             if store:
-                post = json.loads(line)
+                post = refine(json.loads(line))
+                if dupes and post['id'] not in store.ids:
+                    if dupes.twin(post):
+                        continue
+                    dupes.add(folder.resolve().relative_to(data).as_posix(), post)
                 store.add(post)
                 print(f'{len(store.ids)}/{args.limit} bài | {len(post["images"])} ảnh | '
                       f'{len(post["comments"] or [])} bình luận', flush=True)
@@ -118,6 +128,8 @@ async def run(args: argparse.Namespace) -> int:
         if store:
             store.export()
             store.db.close()
+        if dupes:
+            dupes.close()
         if proc and proc.returncode is None:
             try:
                 proc.terminate()

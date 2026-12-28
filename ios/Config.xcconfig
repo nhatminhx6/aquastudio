@@ -1,0 +1,5 @@
+// The address and the key of the Mac mini. dashboard/macos/iphone_server.command writes Server.xcconfig,
+// which holds the key and stays out of Git. Without it the app builds but has no server to ask.
+AQUA_HOST =
+AQUA_KEY =
+#include? "Server.xcconfig"

@@ -42,6 +42,19 @@ struct ScreenTitle: View {
     }
 }
 
+/// How fresh the list on screen is.
+struct Updated: View {
+    let at: Date
+    let failed: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(failed ? Paint.want : Color.accentColor).frame(width: 7, height: 7)
+            Text(failed ? "Mất kết nối, dữ liệu lúc \(Show.time(at))" : "Cập nhật \(Show.time(at))")
+        }
+        .font(.footnote).foregroundStyle(Paint.muted).accessibilityElement(children: .combine)
+    }
+}
+
 struct Heading: View {
     let text: String
     var body: some View { Text(text).font(.title3.bold()).tracking(-0.3).accessibilityAddTraits(.isHeader) }

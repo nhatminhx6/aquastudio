@@ -14,6 +14,7 @@ from .fishprices import fish_quotes
 from .classification import classify
 from .__main__ import Store, group
 from .refine import refine
+from .dupes import opened
 
 
 # Hunting reads the newest posts and leaves a group after this many old ones in a row.
@@ -335,8 +336,11 @@ class EmbeddedJob:
             if rows:
                 rejected = self.rec.setdefault('rejected',[])
                 store = Store(self.output)
+                dupes = opened(self.base.parent)
                 changed = False
                 try:
+                    if hunting and dupes:
+                        known |= dupes.skipped()
                     for row in rows:
                         if (self.caught_up() or len(self.rec['fresh']) >= opts['limit'] if hunting
                                 else len(store.ids - store.excluded) >= opts['limit']):
@@ -352,6 +356,14 @@ class EmbeddedJob:
                             continue
                         # Filters, alerts and the archive all read the same cleaned post.
                         row = refine(dict(row, source=opts['url']))
+                        if dupes and pid not in store.ids and dupes.twin(row):
+                            # The same post under another ID. Nothing to save and nothing to ring for.
+                            if hunting:
+                                self.visit(row, known)
+                                self.rec['fresh'] = [i for i in self.rec['fresh'] if i != pid]
+                            else:
+                                rejected.append(pid)
+                            continue
                         if self.on_rows:
                             self.on_rows([dict(id=pid, text=row.get('text'), url=opts['url']+'posts/'+pid+'/',
                                                comments=row.get('comments') if opts['comments'] else None,
@@ -388,12 +400,16 @@ class EmbeddedJob:
                             store.refresh(row)
                         else:
                             store.add(row)
+                            if dupes:
+                                dupes.add(self.rec['key'], row)
                         changed = True
                     if changed:
                         store.export()
                     self.save()
                 finally:
                     store.db.close()
+                    if dupes:
+                        dupes.close()
             n = len(self.rec['fresh']) if hunting else len(self.rows())
             if hunting and self.caught_up():
                 self.finish(f'Đã đọc {n} bài trong {self.days} ngày' if self.days else f'Có {n} bài mới' if n else 'Chưa có bài mới')

@@ -160,6 +160,9 @@ table a:hover{text-decoration:underline}
 .classification-tag[data-category=equipment]{background:#eee9f8;color:#63469a}
 .classification-tag[data-category=unknown]{background:#f8ecd7;color:#946820}
 .classification-intent{background:#f0f2f4;color:#596a73}
+.classification-tag.place-tag{background:#fde8dc;color:#8f3d12}
+.classification-tag.place-tag::before{content:'📍';font-size:10px;margin-right:3px}
+#posts button.place-tag.hint{background:none;color:#5d6b72;box-shadow:inset 0 0 0 1px #c5ced3;font-weight:500}
 .classification-editor{margin-top:16px;padding:16px;background:#f7fafb}
 .classification-editor h3{margin:0 0 5px}
 #categoryEditor{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
@@ -262,7 +265,7 @@ body.data-workspace #posts :is(th,td).price{width:150px;text-align:left;white-sp
 #posts td.price small.down{color:#24684b;font-weight:650}
 #posts .sorter{border:0;background:none;padding:0;font:inherit;color:inherit}
 #posts .sorter:after{content:' ' attr(data-way)}
-#posts :is(#timeFilter,#priceOnlyRows){width:auto;margin:0;height:36px;font-size:12px}
+#posts :is(#placeFilter,#timeFilter,#priceOnlyRows){width:auto;margin:0;height:36px;font-size:12px}
 .when-box{white-space:nowrap}
 td .when-box b{display:block;font-size:14px}
 td .when-box small{display:block;font-size:12px}

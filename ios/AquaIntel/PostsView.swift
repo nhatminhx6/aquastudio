@@ -3,12 +3,12 @@ import SwiftUI
 /// Every saved post, or only the favorites.
 struct PostsView: View {
     struct Filter: Equatable {
-        var query = "", kind = "", category = "", group = ""
+        var query = "", kind = "", category = "", area = "", group = ""
         var days = 0
         /// The kinds, the products and the search field are always in view. The rest hides in the menu.
         var hidden: Bool { !group.isEmpty || days > 0 }
         var body: [String: Any] {
-            var body: [String: Any] = ["query": query, "kind": kind, "category": category, "group": group]
+            var body: [String: Any] = ["query": query, "kind": kind, "category": category, "area": area, "group": group]
             if days > 0 { body["days"] = days }
             return body
         }
@@ -23,6 +23,7 @@ struct PostsView: View {
     @State private var page: Page?
     @State private var rows = [Post]()
     @State private var failure: String?
+    @State private var loaded = Date.now
     @State private var problem: String?
     @State private var doomed: Post?
     @State private var path = [Post]()
@@ -64,7 +65,8 @@ struct PostsView: View {
     private var list: some View {
         let nothing = favorites && page != nil && rows.isEmpty && filter == Filter()
         return List {
-            ScreenTitle(text: favorites ? "Yêu thích" : "Bài viết", note: nothing || page == nil ? "" : "\(Show.number(everything)) bài").bare(8, 12)
+            ScreenTitle(text: favorites ? "Yêu thích" : "Bài viết", note: nothing || page == nil ? "" : "\(Show.number(everything)) bài").bare(8, page == nil ? 12 : 0)
+            if page != nil { Updated(at: loaded, failed: failure != nil).bare(0, 12) }
             if nothing {
                 empty.bare(110)
             } else {
@@ -75,7 +77,7 @@ struct PostsView: View {
                 if let page {
                     VStack(spacing: 0) {
                         Mix(counts: page.counts, chosen: $filter.kind)
-                        Shelf(counts: page.categories, chosen: $filter.category)
+                        Shelf(counts: page.categories, chosen: $filter.category, areas: page.areas, area: $filter.area)
                         Rule()
                     }
                     .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Paint.ground)
@@ -159,7 +161,7 @@ struct PostsView: View {
                 Text("30 ngày qua").tag(30)
             }.pickerStyle(.menu)
             if filter.hidden {
-                Button("Bỏ lọc", systemImage: "xmark") { filter = Filter(query: filter.query, kind: filter.kind, category: filter.category) }
+                Button("Bỏ lọc", systemImage: "xmark") { filter = Filter(query: filter.query, kind: filter.kind, category: filter.category, area: filter.area) }
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease").foregroundStyle(filter.hidden ? Paint.ground : Paint.muted).frame(width: 46, height: 46)
@@ -170,9 +172,11 @@ struct PostsView: View {
 
     private func load(more: Bool = false) async {
         turn += 1
+        // Reading the same list again keeps its length, so the place on screen stays.
         let mine = turn, asked = request
         do {
-            let answer: Page = try await mac.call("/posts", filter.body.merging(["offset": more ? rows.count : 0, "favorite": favorites]) { $1 })
+            let answer: Page = try await mac.call("/posts", filter.body.merging(["offset": more ? rows.count : 0, "favorite": favorites,
+                                                                                             "limit": more ? 30 : min(100, max(30, asked.filter == shown?.filter ? rows.count : 0))]) { $1 })
             guard mine == turn else { return }
             page = answer
             shown = asked
@@ -181,6 +185,7 @@ struct PostsView: View {
             let known = Set(more ? rows.map(\.id) : [])
             rows = (more ? rows : []) + answer.rows.filter { !known.contains($0.id) }
             failure = nil
+            if !more { loaded = .now }
         } catch {
             guard mine == turn, let text = words(error) else { return }
             failure = text
@@ -244,14 +249,17 @@ private struct Mix: View {
     }
 }
 
-/// The products, in one row that scrolls sideways. A tap shows only that product.
+/// The area and the products, in one row that scrolls sideways. A tap shows only that product.
 private struct Shelf: View {
     let counts: [String: Int]?
     @Binding var chosen: String
+    let areas: [Page.Region]?
+    @Binding var area: String
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                if let areas { places(areas) }
                 chip("", "Mọi sản phẩm", nil)
                 ForEach(Names.categories.filter { counts == nil || counts?[$0.id] != nil || chosen == $0.id }, id: \.id) { id, name in
                     chip(id, name, counts.map { $0[id] ?? 0 })
@@ -260,6 +268,37 @@ private struct Shelf: View {
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 14)
         }
         .scrollIndicators(.hidden)
+    }
+
+    /// Each province opens its districts.
+    private func places(_ areas: [Page.Region]) -> some View {
+        let on = !area.isEmpty
+        return Menu {
+            Button { area = "" } label: { pick("Mọi khu vực", !on) }
+            ForEach(areas) { region in
+                Menu(region.name) {
+                    ForEach(region.options) { option in
+                        Button { area = option.id } label: { pick("\(option.name) (\(option.count))", area == option.id) }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.and.ellipse")
+                Text(Names.area(area)).fontWeight(.medium)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(on ? Paint.ground : Paint.ink)
+            .font(.subheadline).lineLimit(1).fixedSize()
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .background(on ? Color.accentColor : Paint.fill, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .accessibilityLabel("Khu vực: " + Names.area(area))
+    }
+
+    @ViewBuilder private func pick(_ name: String, _ on: Bool) -> some View {
+        if on { Label(name, systemImage: "checkmark") } else { Text(name) }
     }
 
     private func chip(_ id: String, _ name: String, _ count: Int?) -> some View {
@@ -300,6 +339,16 @@ private struct PostRow: View {
                     Text(post.text.replacing(/\s*\n\s*/, with: "\n")).foregroundStyle(Paint.ink)
                 }
             }.lineSpacing(2).lineLimit(3).padding(.top, 5).padding(.bottom, 8)
+            if let places = post.places, !places.isEmpty {
+                HStack(spacing: 5) {
+                    Image(systemName: "mappin.and.ellipse").font(.caption).accessibilityHidden(true)
+                    Text(places.joined(separator: " · ")).fontWeight(.medium).lineLimit(1)
+                }
+                .font(.subheadline).foregroundStyle(Paint.ink)
+                .padding(.horizontal, 9).padding(.vertical, 4).background(Paint.fill, in: .rect(cornerRadius: 8))
+                .accessibilityElement(children: .combine).accessibilityLabel("Khu vực: " + places.joined(separator: ", "))
+                .padding(.bottom, 8)
+            }
             HStack(spacing: 14) {
                 Text(post.group).lineLimit(1)
                 Spacer(minLength: 0)

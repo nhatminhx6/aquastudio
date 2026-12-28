@@ -8,6 +8,9 @@ targets:
     type: application
     platform: iOS
     sources: [AquaIntel]
+    configFiles:
+      Debug: Config.xcconfig
+      Release: Config.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aquastudio.aquaintel.ios
@@ -30,10 +33,8 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSLocalNetworkUsageDescription: AquaIntel đọc dữ liệu từ máy Mac của anh qua mạng nội bộ.
-        # The Mac signs its own certificate. Mac.swift only talks HTTPS and checks that exact certificate.
+        AquaHost: $(AQUA_HOST)
+        AquaKey: $(AQUA_KEY)
+        # Only lets a debug build talk to a test server on localhost. The Mac mini is reached over HTTPS.
         NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true
-        CFBundleURLTypes:
-          - CFBundleURLName: com.aquastudio.aquaintel.pair
-            CFBundleURLSchemes: [aquaintel]
+          NSAllowsLocalNetworking: true

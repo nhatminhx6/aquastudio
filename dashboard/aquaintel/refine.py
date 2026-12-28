@@ -15,6 +15,7 @@ from .classification import purpose
 from .classification.context import aligned
 from .fishprices import ASK, COST, MONEY, amount
 from .leads import zone
+from .places import areas, label
 
 HIDDEN = re.compile(r'[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]')
 STYLED = re.compile('[\U0001d400-\U0001d7ff\uff01-\uff5e]+')
@@ -58,16 +59,6 @@ SHORT = re.compile(r'\b(?P<word>ho|be|chan|kt|bo|combo|set|kinh|size)\b(?P<gap>[
 CUBE = re.compile(r'\bcub(?:e|ic)?\s*(?P<n>[2-9]\d)(?!\d)')
 NAMED = {'l': r'\b(?:dai|ngang|ngan|d)', 'w': r'\b(?:rong|sau|r)', 'h': r'\b(?:cao|c)'}
 GLASS = re.compile(r'(?<![\w.,/])(\d{1,2})\s*(?:li|ly)(?!\w)')
-
-CITY = 'Quận {}'
-PLACES = {name: re.compile(rf'(?<!\w)(?:{words})(?!\w)') for name, words in {
-    'Gò Vấp': 'go vap|gvap', 'Thủ Đức': 'thu duc|tduc', 'Bình Thạnh': 'binh thanh|bthanh', 'Tân Bình': 'tan binh|tbinh', 'Tân Phú': 'tan phu|tphu|qtan phu',
-    'Bình Tân': 'binh tan|btan', 'Phú Nhuận': 'phu nhuan', 'Bình Chánh': 'binh chanh', 'Hóc Môn': 'hoc mon|hmon', 'Nhà Bè': 'nha be', 'Củ Chi': 'cu chi',
-    'Bình Dương': 'binh duong|thuan an|di an|thu dau mot|tdm|tan uyen', 'Đồng Nai': 'dong nai|bien hoa|long khanh', 'Long An': 'long an|duc hoa|ben luc',
-    'Vũng Tàu': 'vung tau|brvt|ba ria', 'Tây Ninh': 'tay ninh', 'Cần Thơ': 'can tho', 'Đà Nẵng': 'da nang', 'Hải Phòng': 'hai phong', 'Hải Dương': 'hai duong',
-    'Nam Định': 'nam dinh', 'Bắc Ninh': 'bac ninh', 'Đà Lạt': 'da lat', 'Nha Trang': 'nha trang', 'Tiền Giang': 'tien giang|my tho', 'Huế': 'hue',
-    'Hà Đông': 'ha dong', 'Cầu Giấy': 'cau giay', 'Long Biên': 'long bien', 'Hoài Đức': 'hoai duc', 'Hoàng Mai': 'hoang mai', 'Thanh Xuân': 'thanh xuan'}.items()}
-WARD = re.compile(r'(?<![\w])(?:q|quan)\s?\.?\s?(1[0-2]|[1-9])(?![\w]|[.,/]\d)')
 
 
 def plain_letters(text):
@@ -196,12 +187,6 @@ def money(value):
     return f'{value/1000:g}k'
 
 
-def places(plain):
-    found = [(m.start(), CITY.format(m[1])) for m in WARD.finditer(plain)]
-    found += [(m.start(), name) for name, rule in PLACES.items() for m in rule.finditer(plain)]
-    return list(dict.fromkeys(name for _, name in sorted(found)))
-
-
 @lru_cache(maxsize=16384)
 def _facts(text, source):
     lines = [aligned(line) for line in text.split('\n') if line.strip()]
@@ -226,14 +211,14 @@ def _facts(text, source):
             vague |= any(m['vague'] for m in MONEY.finditer(plain)) or bool(HIDDEN_PRICE.search(plain))
             for start, end, value, per, high in line_prices(shown, plain, listed, len(rest) <= 6):
                 prices.append(dict(value=value, **(dict(high=high) if high else {}), per=per, written=shown[start:end].strip(), line=shown.strip()[:200]))
-    whole = ' '.join(plain for _, plain in rest)
+    where = areas('\n'.join(shown for shown, _ in rest), '\n'.join(plain for _, plain in rest))
     issues = [name for name, on in (
         ('no_text', not re.search(r'\w', text)), ('cut', bool(CUT.search(text))),
         ('thin', bool(re.search(r'\w', text)) and len(re.findall(r'\w+', text)) < 4),
         ('hidden_price', vague and not prices), ('no_price', kind == 'offer' and not prices and not vague)) if on]
     boxed = [dict(l=l, w=w, h=h) for l, w, h in dict.fromkeys(sizes)]
     return json.dumps(dict(v=VERSION, kind=kind, sure=sure, prices=prices, sizes=boxed, glass=list(dict.fromkeys(glass)),
-                           region=zone(text), places=places(whole), phones=list(dict.fromkeys(contacts)), issues=issues), ensure_ascii=False)
+                           region=zone(text), areas=where, places=[label(a) for a in where], phones=list(dict.fromkeys(contacts)), issues=issues), ensure_ascii=False)
 
 
 def tidy(row):
@@ -262,4 +247,4 @@ def refine(row):
 
 # Facts saved by older rules are read again from the text.
 VERSION = hashlib.sha256(b''.join(p.read_bytes() for p in (
-    Path(__file__), Path(__file__).with_name('fishprices.py'), Path(__file__).with_name('leads.py'), Path(purpose.__file__), purpose.MODEL_PATH))).hexdigest()[:10]
+    Path(__file__), Path(__file__).with_name('fishprices.py'), Path(__file__).with_name('leads.py'), Path(__file__).with_name('places.py'), Path(purpose.__file__), purpose.MODEL_PATH))).hexdigest()[:10]

@@ -1,14 +1,17 @@
 """Single-user loopback UI for the existing collector."""
 import argparse
 import csv
+import fcntl
 import io
 import json
 import os
+import re
 import signal
 import sqlite3
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -32,6 +35,8 @@ from .prices import quotes
 from .fishprices import fish_quotes
 from . import leads
 from .refine import money, refine, tidy
+from .places import areas
+from .classification.context import aligned
 from . import deep, learn
 from .seek import seek
 from .classification import ClassificationStore, CATEGORIES, INTENTS, content_key, offer_category, market_categories
@@ -277,10 +282,17 @@ def classification_store():
     return ClassificationStore(BASE.parent/'classification.sqlite')
 
 
+def group_areas():
+    """Where a group is, by its name. Only a hint: people from other places post there too."""
+    found = {slug: areas(*aligned(name)) for slug, name in group_names(BASE.parent).items()}
+    return {slug: where[0] for slug, where in found.items() if len(where) == 1}
+
+
 def classify_rows(rows):
     rows=classification_store().enrich([refine(row) for row in rows])
     answers=deep.Answers(BASE.parent/'deep.sqlite').all()
     lessons=learn.Lessons(BASE.parent/'learn.sqlite').read()
+    nearby=group_areas()
     for row in rows:
         found=deep.answered(row,answers)
         if found and 'classification' in row:
@@ -305,6 +317,8 @@ def classify_rows(rows):
             offers.setdefault((item.get('Nguồn'),item.get('Dòng ghi giá'),item.get('Giá gốc')),item)
         row['offers']=list(offers.values())
         row.update(refine(row))
+        group=re.search(r'/groups/([^/?#]+)',row.get('url') or '')
+        row['group_area']=nearby.get(group[1],'') if group and not row['facts']['areas'] else ''
         # Fish offers already carry their own price, so the same amount is not listed twice.
         told={o.get('Giá số') for o in row['offers'] if o.get('Nguồn')=='Bài'}
         row['prices']=list(dict.fromkeys(money(p['value'])+('/'+p['per'] if p['per'] else '') for p in row['facts']['prices'] if p['value'] not in told))
@@ -660,8 +674,43 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(dict(state, embedded=True,syncStamp=dbsync.stamp(BASE.parent)))
 
 
+def announce(port):
+    """Let door.py send other Macs to this app, which also scans. The lock ends with the process, however it ends."""
+    BASE.mkdir(parents=True, exist_ok=True)
+    file = open(BASE/'app.port', 'a+')
+    for _ in range(20):  # door.py holds the lock for an instant while it looks.
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            time.sleep(.05)
+            continue
+        file.truncate(0)
+        file.write(str(port))
+        file.flush()
+        return file
+    file.close()  # Another copy of the app is already open.
+    return None
+
+
+def announced():
+    """The port of the open app, or None."""
+    try:
+        with open(BASE/'app.port') as file:
+            try:
+                fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return int(file.read() or 0) or None
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 if __name__ == '__main__':
     os.umask(0o077)
+    from . import remote
+    if remote.config():  # The data is on the Mac mini. Nothing below may touch this Mac's old copy.
+        remote.run(remote.config(), os.environ.get('AQUA_NATIVE_SECRET'), int(os.getenv('AQUA_UI_PORT','8766')))
+        sys.exit()
     with ThreadingHTTPServer((HOST,int(os.getenv('AQUA_UI_PORT','8766'))),Handler) as server:
         server.secret = os.environ.get('AQUA_NATIVE_SECRET')
         threading.Thread(target=deep_runner().watch,args=(heard_stamp,),daemon=True).start()
@@ -676,6 +725,7 @@ if __name__ == '__main__':
             server.fanpage = Fanpage(BASE.parent/'fanpage.sqlite')
             threading.Thread(target=server.fanpage.loop,daemon=True).start()
             server.phone = Phone(BASE.parent, server.job)
+            lock = announce(server.server_port)  # Kept open for as long as the app runs.
         print(f'AquaIntel  http://127.0.0.1:{server.server_port}', flush=True)
         try:
             server.serve_forever()
