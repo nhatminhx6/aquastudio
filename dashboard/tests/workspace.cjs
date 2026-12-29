@@ -6,7 +6,7 @@ test('fourteen navigation targets and unique controls',()=>{
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])
  assert.equal(ids.length,new Set(ids).size)
  const links=[...html.split('<nav>')[1].split('</nav>')[0].matchAll(/href="#([^"]+)"/g)]
- assert.equal(links.length,14)
+ assert.equal(links.length,15)
  for(const [,target] of links)assert.ok(ids.includes(target))
  for(const [,id] of code.matchAll(/\bel\('([^']+)'\)/g))assert.ok(ids.includes(id),id)
  new Function(code)
@@ -49,7 +49,7 @@ test('menu keeps daily pages on top and opens one group at a time',()=>{
  const [top,...groups]=nav.split('<div class="nav-group">')
  const targets=part=>[...part.matchAll(/href="#([^"]+)"/g)].map(m=>m[1])
  assert.deepEqual(targets(top),['posts','listener'])
- assert.deepEqual(groups.map(targets),[['seek','radar','fanpage'],['overview','demand','prices'],['cash','stock','video'],['collect','dbSync','storage']])
+ assert.deepEqual(groups.map(targets),[['seek','supply','radar','fanpage'],['overview','demand','prices'],['cash','stock','video'],['collect','dbSync','storage']])
  const fakes=groups.map(()=>{
   const button={setAttribute(k,v){this[k]=v}},links={hidden:true}
   return {button,links,querySelector:q=>q==='button'?button:links}

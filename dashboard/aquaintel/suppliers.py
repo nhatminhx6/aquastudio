@@ -12,6 +12,7 @@ id is kept. Nothing here contacts anyone, and wholesale is claimed only where th
     python -m aquaintel.suppliers list         what was found so far
 """
 import argparse
+import fcntl
 import getpass
 import ipaddress
 import json
@@ -22,7 +23,7 @@ import sqlite3
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -248,6 +249,29 @@ def opened(path):
     return db
 
 
+def turn(path):
+    """The right to search, held until the returned file is closed. Only one search runs at a time on a Mac."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    file = open(path.with_suffix('.lock'), 'a')
+    try:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        file.close()
+        raise ValueError('Đang có một lần tìm chạy rồi. Chờ xong rồi thử lại.') from None
+    return file
+
+
+def busy(path):
+    try:
+        with open(path.with_suffix('.lock')) as file:
+            fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
+
+
 def spend(db, service):
     """Count a call before it is made, so that a failed one is counted too."""
     month = datetime.now(timezone.utc).strftime('%Y-%m')
@@ -370,7 +394,8 @@ def study(db, only=(), deepen=deepen, facebook=catalog.facebook, say=print):
         except ValueError as error:
             return name, None, str(error)
     # Sites are read side by side, the pages of one site one after another.
-    with ThreadPoolExecutor(4) as pool:
+    pool = ThreadPoolExecutor(4)
+    try:
         for name, more, why in pool.map(one, sites):
             if not more:
                 problems.append(f'{name}: {why}')
@@ -385,6 +410,8 @@ def study(db, only=(), deepen=deepen, facebook=catalog.facebook, say=print):
             say(f"{name}: mở {more['opened']} trang, {len(more['goods'])} món")
             if more['missed']:
                 problems.append(f"{name}: {more['missed']} trang không mở được.")
+    finally:
+        pool.shutdown(cancel_futures=True)
     with db:
         db.executemany("INSERT OR IGNORE INTO pages VALUES (?,'{}',?,'')",
                        [(s['facebook'], today) for s in sites.values() if s['facebook']])
@@ -529,7 +556,7 @@ def main(argv=None, root=ROOT):
         if args.cmd == 'read':
             if not args.trial and not path.is_file():
                 raise ValueError('Chưa có mối nào. Chạy find hoặc add trước.')
-            with closing(opened(':memory:' if args.trial else path)) as db:
+            with nullcontext() if args.trial else turn(path), closing(opened(':memory:' if args.trial else path)) as db:
                 early = find(db, {})[2] if args.trial else []
                 only = {host('https://'+h.removeprefix('https://')) for h in args.hosts}
                 unknown = only-{name for name, in db.execute('SELECT host FROM sites')}
@@ -556,7 +583,7 @@ def main(argv=None, root=ROOT):
         wanted = tuple(filter(None, (f.strip() for f in args.fish.split(',')))) if args.fish else WANTED
         if len(wanted) > 15:
             raise ValueError('Tối đa 15 loại cá mỗi lần.')
-        with closing(opened(':memory:' if args.trial else path)) as db:
+        with nullcontext() if args.trial else turn(path), closing(opened(':memory:' if args.trial else path)) as db:
             sites, bare, problems = find(db, keys, wanted)
             found = grouped(db)
         bare = unknown_only(bare, found)

@@ -25,7 +25,8 @@ async function open(page, url) {
 }
 async function main() {
   const urls = JSON.parse(process.argv[2])
-  const {chromium} = require('playwright-core')
+  let chromium
+  try { ({chromium} = require('playwright-core')) } catch { throw new Error('Thiếu Playwright để đọc Page. Chạy pnpm install trong thư mục dashboard.') }
   const own = fs.existsSync(chromium.executablePath())
   const browser = await chromium.launch(own ? {headless: true} : {headless: true, channel: 'chrome'})
     .catch(() => { throw new Error('Không mở được Chrome để đọc Page. Cần Google Chrome, hoặc chạy run.command để cài Chromium.') })

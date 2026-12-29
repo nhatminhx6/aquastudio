@@ -39,6 +39,7 @@ from .places import areas
 from .classification.context import aligned
 from . import deep, learn
 from .seek import seek
+from .supply import Desk as SupplyDesk
 from .classification import ClassificationStore, CATEGORIES, INTENTS, content_key, offer_category, market_categories
 
 HOST = '127.0.0.1'
@@ -500,6 +501,14 @@ def fish_names(job):
     return list(names.values())[:200]
 
 
+SUPPLY = {}
+
+
+def supply_desk():
+    """One desk for each data folder, since it keeps the shops that may not be stored."""
+    return SUPPLY.setdefault(BASE.parent, SupplyDesk(BASE.parent, ROOT))
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -527,7 +536,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply((Path(__file__).with_name('icons') / self.path[1:]).read_bytes(),
                               ICON_ASSETS[self.path])
         job = self.server.job
-        if self.path in ('/sync.js','/phone.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/deals.js','/seek.js','/deep.js','/storage.js','/storage.css'):
+        if self.path in ('/sync.js','/phone.js','/accounts.js','/ledger.js','/ledger.css','/stock.js','/stock.css','/workspace.css','/radar.js','/radar.css','/fanpage.js','/fanpage.css','/video.js','/video.css','/listener.js','/listener.css','/deals.js','/seek.js','/supply.js','/supply.css','/deep.js','/storage.js','/storage.css'):
             mime = 'text/javascript' if self.path.endswith('.js') else 'text/css'
             return self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), mime+'; charset=utf-8')
         if self.path == '/archives':
@@ -609,6 +618,10 @@ class Handler(BaseHTTPRequestHandler):
                     job.sweep(body.get('urls'),body.get('days'))
                     return self.reply(dict(ok=True))
                 return self.reply(dict(seek(BASE.parent/'seek.sqlite',body,aggregate_rows),groups=known_groups(job)))
+            if self.path == '/supply':
+                if not isinstance(body,dict):
+                    raise ValueError('Yêu cầu không hợp lệ.')
+                return self.reply(supply_desk().handle(body))
             if self.path == '/storage':
                 if not isinstance(body,dict):
                     raise ValueError('Yêu cầu không hợp lệ.')

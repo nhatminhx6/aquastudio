@@ -7,6 +7,7 @@ Facebook is read as a guest, a few Pages per run. When Facebook asks for a login
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from html.parser import HTMLParser
@@ -255,12 +256,14 @@ def facebook(urls, run=None):
         return {}, ''
     if os.getenv('CODEX_SANDBOX_NETWORK_DISABLED') == '1':
         return {}, 'Phiên này không có mạng.'
-    command = ['node', str(Path(__file__).with_name('page.cjs')), json.dumps(urls)]
+    # An app opened from Finder or at login does not see Homebrew.
+    node = shutil.which('node', path=os.pathsep.join((os.getenv('PATH', ''), '/opt/homebrew/bin', '/usr/local/bin')))
+    if not node:
+        return {}, 'Máy chưa có Node.js nên chưa đọc được Page Facebook.'
+    command = [node, str(Path(__file__).with_name('page.cjs')), json.dumps(urls)]
     try:
         done = (run or subprocess.run)(command, capture_output=True, text=True, timeout=60+60*len(urls))
         lines, why = done.stdout, done.stderr.strip()[-300:]
-    except FileNotFoundError:
-        return {}, 'Máy chưa có Node.js nên chưa đọc được Page.'
     except subprocess.TimeoutExpired:
         return {}, 'Đọc Page quá lâu, đã dừng.'
     found = {}

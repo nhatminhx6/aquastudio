@@ -74,6 +74,7 @@ def one(rows, names, now):
     found = dict(
         # The oldest row names the supplier, so the key stays the same when more places are found.
         key=min(rows, key=lambda r: (r['first'], r['url']))['url'],
+        first=min(r['first'] for r in rows),
         name=read[0]['name'] if read else title(sites[0]['name']) if sites else pages[0]['url'],
         wholesale=any(r.get('wholesale') or r['page'] and r.get('proof') for r in rows),
         proofs=[dict(text=r['proof'], url=r.get('proof_url') or r['url']) for r in rows if r.get('proof')],

@@ -12,7 +12,8 @@ from .deep import Answers
 
 # A part is one archive on one day. Hunting keeps adding to the same archive, so it spans several.
 KEPT = (('cash', 'Sổ thu chi', 'cashbook', 'entries'), ('video', 'Dự án video', 'video', 'projects'),
-        ('fanpage', 'Tin nhắn và bình luận Fanpage', 'fanpage', 'items'))
+        ('fanpage', 'Tin nhắn và bình luận Fanpage', 'fanpage', 'items'),
+        ('supply', 'Nguồn sỉ', 'suppliers', 'sites'))
 
 
 def size(path):
