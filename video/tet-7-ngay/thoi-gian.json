@@ -1,0 +1,110 @@
+{
+ "dai": 63.81,
+ "loi": [
+  {
+   "s": "mo",
+   "t": "Tết về quê bảy ngày, hồ cá ở nhà chăm sao đây?",
+   "c": "Tết về quê 7 ngày, hồ cá ở nhà chăm sao đây?",
+   "a": 0.35,
+   "b": 3.609
+  },
+  {
+   "s": "mo",
+   "t": "Làm đủ năm bước này rồi hẵng khóa cửa.",
+   "c": "Làm đủ 5 bước này rồi hẵng khóa cửa.",
+   "a": 3.829,
+   "b": 6.143
+  },
+  {
+   "s": "b1",
+   "t": "Bước một, trước khi đi một tuần. Đừng thả thêm cá mới.",
+   "c": "Đừng thả thêm cá mới.",
+   "a": 6.643,
+   "b": 10.297
+  },
+  {
+   "s": "b1",
+   "t": "Định dùng máy cho ăn thì lắp và chạy thử ngay từ bây giờ.",
+   "c": "Định dùng máy cho ăn thì lắp và chạy thử ngay từ bây giờ.",
+   "a": 10.517,
+   "b": 13.983
+  },
+  {
+   "s": "b2",
+   "t": "Bước hai, trước hai đến ba ngày. Thay hai mươi đến ba mươi phần trăm nước.",
+   "c": "Thay 20–30% nước.",
+   "a": 14.483,
+   "b": 18.95
+  },
+  {
+   "s": "b2",
+   "t": "Xem lọc còn chảy đều không. Đừng rửa sạch hết vật liệu lọc, kẻo mất vi sinh.",
+   "c": "Xem lọc còn chảy đều không. Đừng rửa sạch hết vật liệu lọc, kẻo mất vi sinh.",
+   "a": 19.17,
+   "b": 24.133
+  },
+  {
+   "s": "b3",
+   "t": "Bước ba, ngày lên đường. Cho ăn như bình thường, đừng đổ bù.",
+   "c": "Cho ăn như bình thường, đừng đổ bù.",
+   "a": 24.633,
+   "b": 28.67
+  },
+  {
+   "s": "b3",
+   "t": "Cám thừa làm bẩn nước, còn nguy hơn cá đói.",
+   "c": "Cám thừa làm bẩn nước, còn nguy hơn cá đói.",
+   "a": 28.89,
+   "b": 31.691
+  },
+  {
+   "s": "b4",
+   "t": "Bước bốn, trước khi khóa cửa. Hẹn giờ đèn sáu tiếng mỗi ngày.",
+   "c": "Hẹn giờ đèn 6 tiếng mỗi ngày.",
+   "a": 32.191,
+   "b": 36.146
+  },
+  {
+   "s": "b4",
+   "t": "Lọc và sủi vẫn chạy suốt. Sợ cúp điện thì gắn thêm sủi tích điện.",
+   "c": "Lọc và sủi vẫn chạy suốt. Sợ cúp điện thì gắn thêm sủi tích điện.",
+   "a": 36.366,
+   "b": 40.467
+  },
+  {
+   "s": "vang",
+   "t": "Bảy ngày vắng nhà, cá trưởng thành, khỏe mạnh thường nhịn ăn được.",
+   "c": "7 ngày vắng nhà, cá trưởng thành, khỏe mạnh thường nhịn ăn được.",
+   "a": 40.967,
+   "b": 44.929
+  },
+  {
+   "s": "vang",
+   "t": "Cá con thì phải có người cho ăn. Nhớ chia sẵn mỗi ngày một gói nhỏ.",
+   "c": "Cá con thì phải có người cho ăn. Nhớ chia sẵn mỗi ngày một gói nhỏ.",
+   "a": 45.149,
+   "b": 49.515
+  },
+  {
+   "s": "b5",
+   "t": "Bước năm, về tới nhà. Đếm cá và xem lọc trước.",
+   "c": "Đếm cá và xem lọc trước.",
+   "a": 50.015,
+   "b": 53.424
+  },
+  {
+   "s": "b5",
+   "t": "Cho ăn một chút thôi, rồi thay hai mươi phần trăm nước.",
+   "c": "Cho ăn một chút thôi, rồi thay 20% nước.",
+   "a": 53.644,
+   "b": 56.798
+  },
+  {
+   "s": "ket",
+   "t": "Lưu lại để dành trước Tết nhé. Thu Thủy chúc cả nhà ăn Tết vui, cá khỏe!",
+   "c": "Lưu lại để dành trước Tết nhé. Chúc cả nhà ăn Tết vui, cá khỏe!",
+   "a": 57.298,
+   "b": 62.211
+  }
+ ]
+}
