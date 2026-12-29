@@ -53,6 +53,21 @@ class DoorTest(unittest.TestCase):
         for path in ('/start', '/schedule', '/fanpage'):
             self.assertEqual(self.ask(made, path)[0], 404)
 
+    def test_weekly_search_starts_through_the_door(self):
+        from aquaintel import supply, ui
+        began = threading.Event()
+
+        def find(*a, **k):
+            began.set()
+            return [], [], []
+        desk = supply.Desk(self.root, self.home, find, lambda *a, **k: [])
+        with patch.dict(ui.SUPPLY, {self.root: desk}), patch.object(supply.Desk, 'due', side_effect=[True]+[False]*99), \
+                patch('aquaintel.ui.announced', return_value=None):
+            self.open().weekly()
+            self.assertTrue(began.wait(10))
+            desk.thread.join(5)
+            self.assertIn('Tìm xong', desk.handle({})['run']['message'])
+
     def test_a_post_saved_by_another_process_shows_at_the_next_request(self):
         made = self.open()
         self.assertEqual(self.ask(made, '/posts')[1]['total'], 1)

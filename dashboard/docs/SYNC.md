@@ -16,6 +16,17 @@ MacBook và iPhone gọi thẳng Mac mini qua Internet. Không có kho thứ hai
 - File video vẫn nằm trên máy dựng, Mac mini chỉ giữ thông số dự án.
 - Khóa trong `Server.xcconfig` mở được mọi dữ liệu và lệnh nói trên, kể cả Fanpage. Lộ khóa thì chạy `macos/setup_mini.command new-key` trên Mac mini, chép file mới sang MacBook, mở lại `client.command`, và build lại app iPhone.
 
+### Điều khiển cả máy Mac mini khi khác mạng
+
+App AquaIntel không cần phần này. Nó dành cho lúc cần gõ lệnh, cập nhật code hoặc xem màn hình Mac mini từ nơi khác.
+
+1. **MacBook:** mở `macos/remote_control.command`, đăng nhập đúng tài khoản Tailscale đang dùng trên Mac mini. Chỉ làm một lần. Tailscale chạy không cần quyền quản trị và không đổi mạng hay VPN của máy.
+2. Gõ lệnh: `ssh mini`. Xem màn hình: `macos/remote_control.command screen`. Gỡ: `macos/remote_control.command remove`.
+
+- SSH chỉ đi trong mạng Tailscale riêng, không mở ra Internet.
+- Mac mini khởi động lại hoặc mất điện thì phải có người mở khóa đăng nhập tại chỗ, vì FileVault đang bật và Tailscale chỉ chạy sau khi đăng nhập.
+- Tailscale bắt đăng nhập lại định kỳ. Muốn khỏi bị ngắt, vào https://login.tailscale.com/admin/machines, chọn máy aquaintel → Disable key expiry.
+
 Phần dưới là cách cũ, mỗi máy một kho.
 
 Mỗi máy dùng kho dữ liệu cục bộ. Mac mini nhận thay đổi từ từng máy con và trả về thay đổi của các máy khác. Máy A cần gửi thay đổi thành công trước khi máy B có thể nhận ở lần đồng bộ kế tiếp.

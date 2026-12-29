@@ -161,6 +161,7 @@ body:has(#detail[open]){overflow:hidden}
 <div id="supply" hidden>
 <section><div class="supply-run"><div><b id="supplyRunTitle"></b><small id="supplyRunText" role="status"></small></div><button type="button" class="primary" id="supplyRun">Tìm mối mới</button></div>
 <ul id="supplyProblems" hidden></ul>
+<div class="supply-plan"><label>Tự tìm mỗi tuần<select id="supplyDay"><option value="0">Thứ hai</option><option value="1">Thứ ba</option><option value="2">Thứ tư</option><option value="3">Thứ năm</option><option value="4">Thứ sáu</option><option value="5">Thứ bảy</option><option value="6">Chủ nhật</option><option value="">Tắt</option></select></label><label>Lúc<select id="supplyHour"></select></label><small id="supplyPlanText"></small></div>
 <form id="supplyAdd" autocomplete="off"><label>Thêm web hoặc Page Facebook anh tự thấy<input id="supplyLink" type="url" maxlength="1000" required placeholder="https://"></label><button id="supplyAddButton">Thêm</button></form>
 <details id="supplyKeys"><summary>Khóa tìm kiếm</summary><p>Có khóa thì mới tìm được mối mới. Khóa lưu trên máy giữ dữ liệu, không hiện lại.</p>
 <form class="supply-key" data-key="maps"><label><span>Google Maps</span><input type="password" autocomplete="off" required></label><button>Lưu</button></form>

@@ -130,7 +130,27 @@ class Handler(phone.Handler):
 
 
 class Door(Server):
+    done = None
+
+    def weekly(self):
+        """Search for wholesalers every week, through the door itself so that it runs in the app when that is open."""
+        from . import supply, ui
+        self.done = threading.Event()
+
+        def start():
+            web = HTTPConnection('127.0.0.1', self.server_port, timeout=120)
+            try:
+                web.request('POST', '/mac/supply', '{"action":"run"}', {'Authorization': 'Bearer '+self.token})
+                answer = web.getresponse()
+                if answer.status != 200:
+                    raise OSError(f'không bắt đầu được, mã {answer.status}')
+            finally:
+                web.close()
+        threading.Thread(target=supply.watch, args=(ui.supply_desk(), start, self.done), daemon=True).start()
+
     def server_close(self):
+        if self.done:
+            self.done.set()
         self.web.shutdown()
         self.web.server_close()
         super().server_close()
@@ -250,6 +270,7 @@ def main(action):
     root, home = ROOT/'data', Path.home()
     if action == 'run':
         with server(root) as door:
+            door.weekly()
             door.serve_forever()
     elif action in ('install', 'new-key'):
         check_store(root, home)

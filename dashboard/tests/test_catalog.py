@@ -1,6 +1,8 @@
 import json
 import types
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from aquaintel import catalog
@@ -62,6 +64,28 @@ class CatalogTest(unittest.TestCase):
         self.assertIsNone(catalog.wanted('Tetra-Kg (100g/túi)', FISH))
         self.assertIsNone(catalog.wanted('Thức ăn cá neon', FISH))
         self.assertEqual(catalog.wanted('Cá neon cam', FISH), 'Tetra khác')
+
+    def test_an_old_node_is_passed_over(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            for place, version in (('bin', '18.12.1'), ('.nvm/versions/node/v9.1.0/bin', '9.1.0'), ('.nvm/versions/node/v24.1.0/bin', '24.1.0'),
+                                   ('.nvm/versions/node/v20.1.0/bin', '20.1.0')):
+                (home/place).mkdir(parents=True)
+                (home/place/'node').write_text(f'#!/bin/sh\necho v{version}\n')
+                (home/place/'node').chmod(0o755)
+            real = Path.glob
+            with patch.dict('os.environ', PATH=str(home/'bin')), \
+                    patch('os.access', side_effect=lambda p, m: str(p).startswith(folder) and Path(p).is_file()), \
+                    patch.object(Path, 'glob', lambda self, p: real(self, p) if str(self).startswith(folder) else iter(())):
+                self.assertEqual(catalog.newest_node(home), str(home/'.nvm/versions/node/v24.1.0/bin/node'))
+                self.assertIsNone(catalog.newest_node(home, least=30))
+
+    def test_quote_keeps_whole_words(self):
+        text = 'dòng trước\n'+'mot '*40+'gia si '+'hai '*40+'\ndòng sau'
+        start = text.index('gia si')
+        said = catalog.quote(text, start, start+6)
+        self.assertTrue(said.startswith('…mot') and said.endswith('hai…') and 'dòng' not in said, said)
+        self.assertEqual(catalog.quote('a\ncó giá sỉ\nb', 5, 11), 'có giá sỉ')
 
     def test_limits(self):
         with patch.object(catalog, 'PER_SITE', 3):

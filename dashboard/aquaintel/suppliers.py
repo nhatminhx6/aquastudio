@@ -198,10 +198,7 @@ def read(url, markup):
     said = WHOLESALE.search(plain)
     numbers = [digits for *_, digits in phones(plain)]
     numbers += [re.sub(r'^\+?84', '0', re.sub(r'[^\d+]', '', link[4:])) for link in page.links if link.lower().startswith('tel:')]
-    proof = ''
-    if said:
-        start, end = shown.rfind('\n', 0, said.start())+1, shown.find('\n', said.end())
-        proof = shown[max(start, said.start()-80):min(end if end >= 0 else len(shown), said.end()+80)].strip()
+    proof = catalog.quote(shown, *said.span()) if said else ''
     pages = list(filter(None, (catalog.facebook_page(urljoin(url, link)) for link in page.links)))
     return dict(url=url, name=(' '.join(page.title.split()) or host(url))[:120], wholesale=bool(said), proof=proof,
                 phones=[n for n in dict.fromkeys(numbers) if re.fullmatch(r'0\d{9,10}', n)][:5],

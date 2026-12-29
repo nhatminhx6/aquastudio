@@ -21,12 +21,16 @@
  }
  function call(body){return queue=queue.then(async()=>{
   const result=await api(body)
-  if(result){const before=JSON.stringify(data?.suppliers);data=result;runner();if(before!==JSON.stringify(data.suppliers)||body.action!=='list')render()}
+  if(result){const before=JSON.stringify(data?.suppliers);data=result;runner();if(body.action!=='list')render();else if(before!==JSON.stringify(data.suppliers))fresh()}
   clearTimeout(timer)
   // Keep looking while a search runs, also after one answer was lost.
   if(data?.run.running&&location.hash==='#supply')timer=setTimeout(()=>call({action:'list'}),3000)
   return !!result
  })}
+ // New results wait while something is being typed in the list.
+ let waiting=false
+ function fresh(){waiting=e('supplyRows').contains(document.activeElement)&&/^(?:INPUT|TEXTAREA)$/.test(document.activeElement.tagName);if(!waiting)render()}
+ e('supplyRows').addEventListener('focusout',()=>{if(waiting)setTimeout(()=>{if(waiting)fresh()},300)})
  async function copy(text,b){
   const label=b.textContent
   try{await navigator.clipboard.writeText(text)}
@@ -41,6 +45,11 @@
   e('supplyRun').disabled=run.running&&run.stop
   e('supplyProblems').hidden=run.running||!run.problems.length
   e('supplyProblems').replaceChildren(...run.problems.map(p=>node('li',p)))
+  const plan=data.plan,off=plan.day===null
+  if(document.activeElement!==e('supplyDay'))e('supplyDay').value=off?'':plan.day
+  if(document.activeElement!==e('supplyHour'))e('supplyHour').value=plan.hour
+  e('supplyHour').disabled=off
+  e('supplyPlanText').textContent=off?'Chỉ tìm khi anh bấm nút.':plan.alive?'Chạy trên Mac mini, kể cả khi đóng app.':'Máy chủ nền trên Mac mini chưa chạy nên lịch chưa có tác dụng.'
   document.querySelectorAll('#supply .supply-key').forEach(form=>{form.querySelector('span').textContent=(form.dataset.key==='maps'?'Google Maps':'Brave Search')+(keys[form.dataset.key]?' · đã có khóa':' · chưa có')})
  }
  function goods(s){
@@ -93,6 +102,7 @@
   return item
  }
  function render(){
+  waiting=false
   const all=data.suppliers,kinds=[...new Set(all.flatMap(s=>s.wanted))].sort((a,b)=>a.localeCompare(b,'vi'))
   if(fish&&!kinds.includes(fish))fish=''
   e('supplyFish').replaceChildren(new Option('Tất cả',''),...kinds.map(k=>new Option(k,k)));e('supplyFish').value=fish
@@ -109,6 +119,8 @@
  }
  window.openSupply=()=>call({action:'list'})
  e('supplyFish').onchange=()=>{fish=e('supplyFish').value;render()}
+ e('supplyHour').append(...Array.from({length:24},(_,h)=>new Option(h+' giờ',h)))
+ e('supplyDay').onchange=e('supplyHour').onchange=()=>{const day=e('supplyDay').value;call({action:'plan',day:day===''?null:+day,hour:+e('supplyHour').value})}
  e('supplyRun').onclick=()=>call({action:data?.run.running?'stop':'run'})
  e('supplyAdd').onsubmit=async ev=>{
   ev.preventDefault()

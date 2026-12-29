@@ -105,7 +105,14 @@ Tài liệu adapter: [YouTube search.list](https://developers.google.com/youtube
 
 ## Tìm mối sỉ cá
 
-Tìm trại cá, vựa cá ngoài nhóm Facebook. Hiện chạy bằng lệnh trong thư mục dashboard **trên Mac mini**, chưa có tab trong app.
+Tìm trại cá, vựa cá ngoài nhóm Facebook. Mở tab **Mua bán → Nguồn sỉ**, dùng được từ cả MacBook, việc tìm chạy trên Mac mini.
+
+- **Tìm mối mới** chạy nền vài phút, chuyển tab khác vẫn chạy, bấm Dừng lúc nào cũng được. Chưa có khóa tìm kiếm thì nút ghi **Đọc các mối đã biết**. Dán khóa ở **Khóa tìm kiếm**.
+- Mỗi mối có số điện thoại, nút mở Zalo, giá niêm yết theo loại cá, tin hỏi giá soạn sẵn để anh chép và tự gửi. App không tự nhắn ai.
+- Trạng thái: Chưa hỏi, Đã hỏi, Đang lấy hàng, Bỏ. Có ô ghi chú cho từng mối, ví dụ giá sỉ họ báo.
+- **Tự tìm mỗi tuần:** mặc định 6 giờ sáng thứ hai, đổi hoặc tắt ngay trong tab. Máy chủ nền trên Mac mini chạy lịch, đóng app vẫn chạy. Mac mini tắt đúng giờ đó thì chạy bù khi bật lại.
+
+Cũng chạy được bằng lệnh trong thư mục dashboard **trên Mac mini**:
 
 ```
 .venv/bin/python -m aquaintel.suppliers key maps    # dán khóa Google Maps, làm một lần

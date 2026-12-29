@@ -112,4 +112,5 @@ main() {
   echo; echo "XONG. Mac mini đã là kho dữ liệu chung."
 }
 
-main "$@"; exit
+# remote_control.command borrows the functions above.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; exit; fi

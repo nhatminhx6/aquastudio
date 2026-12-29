@@ -8,7 +8,7 @@ import re
 import sqlite3
 import threading
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import suppliers
 from .merging import VAGUE
@@ -18,12 +18,25 @@ NAMES = {'Hồng mi Ấn Độ': 'hồng mi Ấn Độ', 'Hồng mi bóng đêm'
          'Red cherry tetra': 'red cherry tetra', 'Phượng hoàng': 'phượng hoàng', 'Pleco / lau kiếng': 'pleco'}
 
 
+PLAN = dict(day=0, hour=6, since='', slot='', tries=0)     # Monday at 6, the counting starts when it is first seen.
+CHECK = 60
+TRIES = 2     # A search cut off by a restart is started once more.
+
+
 class Stopped(Exception):
     pass
 
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def latest(plan, at):
+    """The last planned moment that is not later than now. The hour is that of the clock on the wall."""
+    at = at.astimezone().replace(tzinfo=None)
+    day = at.date()-timedelta(days=(at.weekday()-plan['day']) % 7)
+    slot = datetime.combine(day, datetime.min.time()).replace(hour=plan['hour'])
+    return (slot if slot <= at else slot-timedelta(days=7)).astimezone()
 
 
 def message(supplier):
@@ -53,13 +66,42 @@ class Desk:
             run['message'] = 'Lần tìm trước bị ngắt giữa chừng. Mối đã đọc vẫn được giữ.'
         return run
 
-    def tell(self, db, **changes):
+    def plan(self, db):
+        row = db.execute('SELECT payload FROM run WHERE id=2').fetchone()
+        return {**PLAN, **(json.loads(row[0]) if row else {})}
+
+    @property
+    def clock(self):
+        """Its lock is held for as long as the background server keeps the weekly schedule."""
+        return self.path.with_name('suppliers-clock.sqlite')
+
+    def due(self, db, at=None):
+        """Whether the weekly search must start now. Also counts the try."""
+        plan, at = self.plan(db), at or datetime.now(timezone.utc)
+        if plan['day'] is None:
+            return False
+        if not plan['since']:
+            self.tell(db, 2, since=at.isoformat())
+            return False
+        slot, run = latest(plan, at), self.progress(db)
+        if slot <= datetime.fromisoformat(plan['since']) or run['running']:
+            return False
+        # A search by hand after the planned moment serves as well.
+        if run['started'] and run['finished'] and datetime.fromisoformat(run['started']) >= slot:
+            return False
+        tries = plan['tries'] if plan['slot'] == slot.isoformat() else 0
+        if tries >= TRIES:
+            return False
+        self.tell(db, 2, slot=slot.isoformat(), tries=tries+1)
+        return True
+
+    def tell(self, db, row=1, **changes):
         # The other process may have asked to stop meanwhile, so the row is read and written in one step.
         with db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute('SELECT payload FROM run WHERE id=1').fetchone()
-            run = {**(json.loads(row[0]) if row else {}), **changes}
-            db.execute('INSERT OR REPLACE INTO run VALUES (1,?)', (json.dumps(run, ensure_ascii=False),))
+            old = db.execute('SELECT payload FROM run WHERE id=?', (row,)).fetchone()
+            run = {**(json.loads(old[0]) if old else {}), **changes}
+            db.execute('INSERT OR REPLACE INTO run VALUES (?,?)', (row, json.dumps(run, ensure_ascii=False)))
         return run
 
     def listing(self, db):
@@ -71,8 +113,9 @@ class Desk:
             # Suppliers marked apart may turn out to be one. The latest word counts.
             mark = max((marks[u] for u in places if u in marks), key=lambda m: m['at'], default=dict(state='', note=''))
             rows.append(dict(s, state=mark['state'], note=mark['note'], message=message(s), wanted=[f for f in s['fish'] if f not in VAGUE]))
-        keys = suppliers.keys_of(self.root)
-        return dict(suppliers=rows, run=self.progress(db), keys={k: bool(v) for k, v in keys.items()},
+        keys, plan = suppliers.keys_of(self.root), self.plan(db)
+        plan = dict(day=plan['day'], hour=plan['hour'], alive=suppliers.busy(self.clock))
+        return dict(plan=plan, suppliers=rows, run=self.progress(db), keys={k: bool(v) for k, v in keys.items()},
                     maps=suppliers.unknown_only(self.bare, found))
 
     def mark(self, db, body):
@@ -125,7 +168,7 @@ class Desk:
             self.start()
         elif action == 'key':
             suppliers.save_key(self.root, *self.key(body))
-        elif action not in ('list', 'mark', 'add', 'stop'):
+        elif action not in ('list', 'mark', 'add', 'stop', 'plan'):
             raise ValueError('Lệnh không hợp lệ.')
         with closing(self.open()) as db:
             if action == 'mark':
@@ -134,6 +177,11 @@ class Desk:
                 if not isinstance(body.get('link'), str) or len(body['link']) > 1000:
                     raise ValueError('Link không hợp lệ.')
                 suppliers.add(db, body['link'].strip())
+            elif action == 'plan':
+                day, hour = body.get('day'), body.get('hour')
+                if day is not None and (type(day) is not int or not 0 <= day <= 6) or type(hour) is not int or not 0 <= hour <= 23:
+                    raise ValueError('Lịch không hợp lệ.')
+                self.tell(db, 2, day=day, hour=hour, since=now())
             elif action == 'stop':
                 self.tell(db, stop=True)
             return self.listing(db)
@@ -144,3 +192,20 @@ class Desk:
         if name not in suppliers.KEYS or not isinstance(value, str):
             raise ValueError('Khóa không hợp lệ.')
         return name, re.sub(r'\s', '', value)
+
+
+def watch(desk, start, done, check=CHECK):
+    """Keep the weekly schedule until done is set. start() asks for a search in the same way as the button does."""
+    lock = None
+    while not done.is_set():
+        try:
+            lock = lock or suppliers.turn(desk.clock)
+            with closing(desk.open()) as db:
+                due = desk.due(db)
+            if due:
+                start()
+        except Exception as error:     # The next minute may go better. The server must stay up for the phone.
+            print('Lịch Nguồn sỉ:', error or type(error).__name__, flush=True)
+        done.wait(check)
+    if lock:
+        lock.close()

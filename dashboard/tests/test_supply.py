@@ -3,11 +3,12 @@ import tempfile
 import threading
 import unittest
 from contextlib import closing
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from aquaintel import suppliers
-from aquaintel.supply import Desk
+from aquaintel.supply import Desk, latest, watch
 
 SITE = dict(name='Trại A', wholesale=True, proof='giá sỉ', phones=['0983110567'], fish=['Congo tetra', 'Tetra khác'], facebook='')
 
@@ -100,6 +101,53 @@ class SupplyTest(unittest.TestCase):
         run = self.desk.handle({})['run']
         self.assertFalse(run['running'])
         self.assertIn('bị ngắt', run['message'])
+
+    def test_latest_moment(self):
+        plan = dict(day=0, hour=6)     # 28/12/2026 is a Monday.
+        for at, slot in (((2026, 12, 28, 5, 59), (2026, 12, 21, 6)), ((2026, 12, 28, 6), (2026, 12, 28, 6)), ((2027, 1, 3, 23), (2026, 12, 28, 6))):
+            self.assertEqual(latest(plan, datetime(*at).astimezone()), datetime(*slot).astimezone())
+
+    def test_weekly(self):
+        monday = datetime(2026, 12, 28, 6).astimezone()
+        week = timedelta(days=7)
+        with closing(self.desk.open()) as db:
+            def due(at):
+                return self.desk.due(db, at)
+
+            def ran(at, finished=True):
+                self.desk.tell(db, started=at.isoformat(), finished=at.isoformat() if finished else '', message='', problems=[], stop=False)
+            self.assertFalse(due(monday+timedelta(hours=1)))     # Installed just now, so not before next week.
+            self.assertFalse(due(monday+week-timedelta(minutes=1)))
+            self.assertTrue(due(monday+week+timedelta(days=2)))     # The Mac was off on Monday.
+            ran(monday+week+timedelta(days=2))
+            self.assertFalse(due(monday+week+timedelta(days=3)))
+            self.assertTrue(due(monday+2*week))
+            ran(monday+2*week, finished=False)     # Cut off by a restart: once more, not for ever.
+            self.assertTrue(due(monday+2*week+timedelta(minutes=5)))
+            self.assertFalse(due(monday+2*week+timedelta(minutes=9)))
+            self.assertTrue(due(monday+3*week))
+            self.desk.handle(dict(action='plan', day=None, hour=6))
+            self.assertFalse(due(monday+9*week))
+
+    def test_plan_is_checked(self):
+        self.assertEqual(self.desk.handle({})['plan'], dict(day=0, hour=6, alive=False))
+        self.assertEqual(self.desk.handle(dict(action='plan', day=6, hour=22))['plan'], dict(day=6, hour=22, alive=False))
+        for day, hour in ((7, 1), (True, 1), ('1', 1), (1, 24), (1, None)):
+            with self.assertRaises(ValueError):
+                self.desk.handle(dict(action='plan', day=day, hour=hour))
+
+    def test_watch_goes_on_after_a_failure(self):
+        done, asked = threading.Event(), []
+
+        def start():
+            asked.append(self.desk.handle({})['plan']['alive'])
+            if len(asked) == 2:
+                done.set()
+            raise OSError('mất mạng')
+        with patch.object(self.desk, 'due', return_value=True), patch('builtins.print'):
+            watch(self.desk, start, done, .01)
+        self.assertEqual(asked, [True, True])
+        self.assertFalse(self.desk.handle({})['plan']['alive'])
 
 
 if __name__ == '__main__':

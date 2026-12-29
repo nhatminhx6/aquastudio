@@ -4,6 +4,10 @@
 
 ## Trạng thái hiện tại
 
+29/12/2026 — Bước 6 của Nguồn sỉ: lịch tìm hằng tuần trong máy chủ nền (door.py gọi supply.watch), chọn ngày giờ trong tab, chạy bù khi máy tắt, chạy lại một lần nếu bị ngắt. Đã chạy thử trên Mac mini trong thư mục tạm: lịch tự kích hoạt, đọc 5 web và 2 Page trong 64 giây (giới hạn 6 trang mỗi web), không lỗi. Mac mini có Node 18 ở /usr/local nên code tự chọn bản từ 20 trở lên. Chưa cài vào app thật bên đó.
+
+29/12/2026 — Bước 5 của Nguồn sỉ: tab Mua bán → Nguồn sỉ (supply.py, supply.js, supply.css), tìm chạy nền, trạng thái và ghi chú từng mối. Đã bấm thử trên trình duyệt với kho tạm và web thật, chưa chạy trong AquaIntel.app và Mac mini. Bước tiếp: lịch hằng tuần.
+
 29/12/2026 — Bước 4 của Nguồn sỉ: aquaintel/merging.py gom web và Page chung số điện thoại thành một mối, ẩn mối không đáng gọi kèm lý do. Tính lúc xem, không sửa dữ liệu gốc. Đã thử với hai web thật của Thiên Đức. Bước tiếp: tab Nguồn sỉ, lịch hằng tuần.
 
 29/12/2026 — Bước 3 của Nguồn sỉ: aquaintel/catalog.py đọc trang trong của web (sitemap, giá niêm yết, còn hàng), page.cjs đọc Page Facebook kiểu khách. Đã chạy thật với 5 web và 2 Page. HT Aquarium chưa đọc được vì hiện giá bằng JavaScript. Bước tiếp: gom mối trùng, tab Nguồn sỉ, lịch hằng tuần.

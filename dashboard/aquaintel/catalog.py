@@ -7,7 +7,6 @@ Facebook is read as a guest, a few Pages per run. When Facebook asks for a login
 import json
 import os
 import re
-import shutil
 import subprocess
 import time
 from html.parser import HTMLParser
@@ -32,6 +31,19 @@ def words_of(url):
     """What an address says: ".../san-pham/ca-hong-mi-an-do/" is "ca hong mi an do"."""
     last = unquote(urlsplit(url).path).rstrip('/').rsplit('/', 1)[-1]
     return ' '.join(re.sub(r'\.html?$', '', fold(last)).replace('_', '-').split('-')).strip()
+
+
+def quote(shown, start, end, room=90):
+    """The line around some words, shortened between words."""
+    left = shown.rfind('\n', 0, start)+1
+    right = shown.find('\n', end)
+    line, at = shown[left:right if right >= 0 else len(shown)], start-left
+    first, last = max(at-room, 0), min(at+(end-start)+room, len(line))
+    if first:
+        first = line.find(' ', first, at)+1 or first
+    if last < len(line):
+        last = max(line.rfind(' ', at+(end-start), last), at+(end-start))
+    return ('…' if first else '')+line[first:last].strip()+('…' if last < len(line) else '')
 
 
 def money(value):
@@ -198,8 +210,7 @@ def explore(home, robots, allowed, fetch, page_of, fish, links=(), pause=1):
         result['phones'] += [digits for *_, digits in phones(plain)]
         said = re.search(r'\b(?:gia si|ban si|cung cap si|si le|nhap si|ca canh si|mua si|bao gia si)\b', plain)
         if said and not result['proof']:
-            start, end = max(shown.rfind('\n', 0, said.start())+1, said.start()-80), shown.find('\n', said.end())
-            result.update(proof=shown[start:min(end if end >= 0 else len(shown), said.end()+80)].strip(), proof_url=final)
+            result.update(proof=quote(shown, *said.span()), proof_url=final)
         least = LEAST.search(plain)
         if least and not result['least']:
             result['least'] = shown[least.start():least.end()].strip()
@@ -249,6 +260,26 @@ def facebook_page(url):
     return f'https://www.facebook.com/{named[1]}/'
 
 
+def newest_node(home=None, least=20):
+    """A Node.js that Playwright accepts. The first one on the PATH is often an old one, and an app opened from Finder
+    or at login sees neither Homebrew nor nvm."""
+    home = home or Path.home()
+    places = [Path(p)/'node' for p in (*os.getenv('PATH', '').split(os.pathsep), '/opt/homebrew/bin', '/usr/local/bin') if p]
+    for folder, pattern in ((Path('/opt/homebrew/opt'), 'node*/bin/node'), (Path('/usr/local/opt'), 'node*/bin/node'),
+                            (home/'.nvm/versions/node', '*/bin/node')):
+        places += sorted(folder.glob(pattern), key=lambda p: [int(n) for n in re.findall(r'\d+', str(p.relative_to(folder)))], reverse=True)
+    for place in dict.fromkeys(places):
+        if not os.access(place, os.X_OK):
+            continue
+        try:
+            said = subprocess.run([str(place), '-v'], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if (found := re.match(r'v(\d+)', said)) and int(found[1]) >= least:
+            return str(place)
+    return None
+
+
 def facebook(urls, run=None):
     """{url: raw words of the Page} and the reason for stopping early, if any."""
     urls = list(urls)[:PAGES]
@@ -256,10 +287,9 @@ def facebook(urls, run=None):
         return {}, ''
     if os.getenv('CODEX_SANDBOX_NETWORK_DISABLED') == '1':
         return {}, 'Phiên này không có mạng.'
-    # An app opened from Finder or at login does not see Homebrew.
-    node = shutil.which('node', path=os.pathsep.join((os.getenv('PATH', ''), '/opt/homebrew/bin', '/usr/local/bin')))
+    node = newest_node()
     if not node:
-        return {}, 'Máy chưa có Node.js nên chưa đọc được Page Facebook.'
+        return {}, 'Máy chưa có Node.js từ bản 20 nên chưa đọc được Page Facebook.'
     command = [node, str(Path(__file__).with_name('page.cjs')), json.dumps(urls)]
     try:
         done = (run or subprocess.run)(command, capture_output=True, text=True, timeout=60+60*len(urls))
@@ -282,9 +312,8 @@ def page_facts(row, fish, wholesale):
     posts = [p for p in row.get('posts', []) if p.get('text')]
     shown, plain = aligned('\n'.join([row.get('about', ''), *(p['text'] for p in posts)]))
     said = wholesale.search(plain)
-    start = max(shown.rfind('\n', 0, said.start())+1, said.start()-80) if said else 0
     dates = sorted(p['published_at'] for p in row.get('posts', []) if p.get('published_at'))
     return dict(name=' '.join(row.get('name', '').split())[:120], phones=list(dict.fromkeys(d for *_, d in phones(plain)))[:5],
-                proof=shown[start:said.end()+80].split('\n')[0].strip() if said else '',
+                proof=quote(shown, *said.span()) if said else '',
                 fish=[name for name, words in fish.items() if words.search(plain)],
                 last_post=dates[-1] if dates else '', posts=len(posts))
