@@ -183,5 +183,39 @@ class RemoteTest(unittest.TestCase):
         self.assertEqual((self.home/'x'/'mini.json').stat().st_mode & 0o777, 0o600)
 
 
+class FinderTest(unittest.TestCase):
+    def test_asks_dns_directly_when_macos_cannot(self):
+        finder = remote.Finder()
+        finder.PATIENCE = .05
+        hang = threading.Event()
+        self.addCleanup(hang.set)
+        with patch('aquaintel.remote.socket.getaddrinfo', side_effect=lambda *a: hang.wait(5) and []), \
+             patch('aquaintel.remote.subprocess.run') as dig:
+            dig.return_value.stdout = 'alias.example.\n192.0.2.7\n'
+            self.assertEqual(finder.addresses('mini'), ['192.0.2.7'])
+            self.assertEqual(finder.addresses('mini'), ['192.0.2.7'])
+            self.assertEqual(dig.call_count, 1)
+
+    def test_uses_macos_when_it_answers(self):
+        finder = remote.Finder()
+        with patch('aquaintel.remote.socket.getaddrinfo', return_value=[(2, 1, 6, '', ('192.0.2.8', 443))]), \
+             patch('aquaintel.remote.subprocess.run') as dig:
+            self.assertEqual(finder.addresses('mini'), ['192.0.2.8'])
+            dig.assert_not_called()
+
+    def test_forgets_an_address_that_no_longer_answers(self):
+        finder = remote.Finder()
+        with patch.object(finder, 'system', return_value=['192.0.2.9']), \
+             patch('aquaintel.remote.socket.create_connection', side_effect=ConnectionRefusedError):
+            with self.assertRaises(OSError):
+                finder.dial('mini', 443, 5)
+        self.assertEqual(finder.known, {})
+
+    def test_no_address_is_an_error(self):
+        finder = remote.Finder()
+        with patch.object(finder, 'system', return_value=[]), patch.object(finder, 'direct', return_value=[]):
+            with self.assertRaises(OSError):
+                finder.dial('mini', 443, 5)
+
 if __name__ == '__main__':
     unittest.main()

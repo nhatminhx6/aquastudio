@@ -4,6 +4,12 @@
 
 ## Trạng thái hiện tại
 
+29/12/2026 — Bước 4 của Nguồn sỉ: aquaintel/merging.py gom web và Page chung số điện thoại thành một mối, ẩn mối không đáng gọi kèm lý do. Tính lúc xem, không sửa dữ liệu gốc. Đã thử với hai web thật của Thiên Đức. Bước tiếp: tab Nguồn sỉ, lịch hằng tuần.
+
+29/12/2026 — Bước 3 của Nguồn sỉ: aquaintel/catalog.py đọc trang trong của web (sitemap, giá niêm yết, còn hàng), page.cjs đọc Page Facebook kiểu khách. Đã chạy thật với 5 web và 2 Page. HT Aquarium chưa đọc được vì hiện giá bằng JavaScript. Bước tiếp: gom mối trùng, tab Nguồn sỉ, lịch hằng tuần.
+
+29/12/2026 — Bước 2 của Nguồn sỉ: aquaintel/suppliers.py tìm trại cá qua Google Places API và Brave Search, rồi đọc trang chủ của từng web. Đã chạy thật với 5 web có sẵn, 3 nơi ghi có bán sỉ. Hai API mới thử bằng dữ liệu giả vì chưa có khóa. Bước tiếp: đọc trang trong và Page, gom mối trùng, tab Nguồn sỉ, lịch hằng tuần.
+
 28/12/2026 — Mac mini là nơi giữ dữ liệu duy nhất, MacBook thành client như iPhone. door.py phục vụ thêm toàn bộ giao diện dưới /mac/ (chuyển tới app đang mở qua data/ui/app.port, app đóng thì dùng bản không quét được) và /sync cho lần bàn giao cuối. aquaintel/remote.py thay ui.py trên MacBook khi có .aquaintel/mini.json: chuyển tiếp mọi yêu cầu kèm khóa, không quét, không đọc kho cục bộ. Cài bằng macos/client.command. Đã thử hai tiến trình thật trên một máy với bản sao dữ liệu thật. Chưa thử qua Funnel thật, Mac mini thật và trong cửa sổ app Mac.
 
 27/12/2026 — iPhone gọi thẳng vào Mac mini qua Internet, bỏ ghép nối. aquaintel/door.py là máy chủ chạy nền bằng LaunchAgent, không cần mở AquaIntel, chỉ nghe ở 127.0.0.1:8768 và ra ngoài qua Tailscale Funnel. Bộ cài: macos/iphone_server.command, ghi ios/Server.xcconfig (ngoài Git) chứa địa chỉ và khóa để build vào app. App tự tải lại khi mở lại từ nền, mỗi tab có giờ cập nhật. Phần lệnh trong phone.py tách thành lớp Desk dùng chung. Đã thử trên Simulator với máy chủ thật và dữ liệu giả, và chạy bộ cài với Tailscale giả lập. Chưa thử Funnel thật, Mac mini thật và iPhone thật. Cổng 8767 và mã QR trong tab Đồng bộ chỉ còn cho app iPhone bản cũ, gỡ sau khi bản mới chạy ổn.

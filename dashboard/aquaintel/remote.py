@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import ssl
 import subprocess
 import sys
@@ -37,11 +38,77 @@ def config(file=None):
     return json.loads(file.read_text()) if file.is_file() else None
 
 
+class Finder:
+    """The addresses of a host. Some VPNs leave macOS unable to look up any name, while the DNS servers still answer
+    when asked directly. A wrong answer does no harm: the certificate must still match the name."""
+    KEEP, PATIENCE = 1800, 2
+
+    def __init__(self):
+        self.lock, self.known = threading.Lock(), {}
+
+    def system(self, host):
+        found = []
+
+        def look():
+            try:
+                found.extend(a[4][0] for a in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM))
+            except OSError:
+                pass
+        thread = threading.Thread(target=look, daemon=True)  # It can hang for 30 seconds.
+        thread.start()
+        thread.join(self.PATIENCE)
+        return list(found)
+
+    def direct(self, host):
+        for server in ((), ('@1.1.1.1',), ('@8.8.8.8',)):  # First the servers of this network.
+            try:
+                said = subprocess.run(['/usr/bin/dig', *server, '+short', '+time=2', '+tries=1', host, 'A'],
+                                      capture_output=True, text=True, timeout=8).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if found := re.findall(r'^\d+(?:\.\d+){3}$', said, re.M):
+                return found
+        return []
+
+    def addresses(self, host):
+        with self.lock:
+            at, found = self.known.get(host, (0, []))
+            if not found or time.monotonic()-at > self.KEEP:
+                found = self.system(host) or self.direct(host) or found
+                self.known[host] = time.monotonic(), found
+            return found
+
+    def dial(self, host, port, timeout):
+        error = OSError('Không tìm được địa chỉ của '+host)
+        for address in self.addresses(host):
+            try:
+                sock = socket.create_connection((address, port), 8)
+                sock.settimeout(timeout)
+                return sock
+            except OSError as e:
+                error = e
+        with self.lock:
+            self.known.pop(host, None)
+        raise error
+
+
+class Connection(HTTPSConnection):
+    finder = Finder()
+
+    def connect(self):
+        sock = self.finder.dial(self.host, self.port, self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        except BaseException:
+            sock.close()
+            raise
+
+
 class Mini:
     def __init__(self, host, key, connect=None):
         self.host, self.key = host, key
         context = None if connect else ssl.create_default_context()
-        self.connect = connect or (lambda: HTTPSConnection(host, timeout=120, context=context))
+        self.connect = connect or (lambda: Connection(host, timeout=120, context=context))
         self.lock, self.idle = threading.Lock(), []
         self.kept = OrderedDict()  # Large answers, sent again only after they change.
 

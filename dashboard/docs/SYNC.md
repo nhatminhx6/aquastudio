@@ -4,16 +4,17 @@
 
 MacBook và iPhone gọi thẳng Mac mini qua Internet. Không có kho thứ hai nên không cần đồng bộ, không có xung đột.
 
-1. **Mac mini:** lấy code mới, cài [Tailscale](https://tailscale.com/download/mac) và đăng nhập, rồi mở `macos/iphone_server.command`. Lần đầu có thể phải đồng ý bật Funnel ở link nó hiện ra. Thoát rồi mở lại AquaIntel để app dùng bản mới.
+1. **Mac mini:** lấy code mới rồi mở `macos/setup_mini.command`. File này tự cài Tailscale (qua Homebrew, chạy nền, không cần mật khẩu máy), bật máy chủ và mở lại AquaIntel. Chỉ phải tự đăng nhập Tailscale và đồng ý bật Funnel ở hai link nó mở ra. Gỡ: `macos/setup_mini.command remove`.
 2. **MacBook:** chép `ios/Server.xcconfig` từ Mac mini vào thư mục `ios` của dự án (AirDrop). MacBook không cần Tailscale.
 3. **MacBook:** thoát AquaIntel, mở `macos/client.command`. File này gửi nốt phần chỉ có trên MacBook sang Mac mini rồi mới chuyển. Nếu không gọi được hoặc còn mục hai máy sửa khác nhau thì nó dừng và không đổi gì.
 4. Mở lại AquaIntel trên MacBook. Tab Đồng bộ ghi "Đang dùng" kèm địa chỉ Mac mini.
 
 - MacBook không quét Facebook. Mac mini quét khi AquaIntel bên đó đang mở, và MacBook bật, tắt, đổi lịch quét được. Khi app đó đóng, MacBook vẫn xem, tìm và ghi sổ được, nhưng Thu thập và Fanpage tạm nghỉ.
+- Bật VPN vẫn dùng được: nếu macOS không phân giải được tên miền, AquaIntel tự hỏi thẳng máy chủ DNS.
 - Mac mini tắt hoặc mất mạng thì MacBook và iPhone không xem được gì.
 - Kho cũ trong `dashboard/data` trên MacBook được giữ nguyên nhưng app không đọc nữa. Quay lại dùng kho đó: `macos/client.command leave`.
 - File video vẫn nằm trên máy dựng, Mac mini chỉ giữ thông số dự án.
-- Khóa trong `Server.xcconfig` mở được mọi dữ liệu và lệnh nói trên, kể cả Fanpage. Lộ khóa thì chạy `macos/iphone_server.command new-key` trên Mac mini, chép file mới sang MacBook, mở lại `client.command`, và build lại app iPhone.
+- Khóa trong `Server.xcconfig` mở được mọi dữ liệu và lệnh nói trên, kể cả Fanpage. Lộ khóa thì chạy `macos/setup_mini.command new-key` trên Mac mini, chép file mới sang MacBook, mở lại `client.command`, và build lại app iPhone.
 
 Phần dưới là cách cũ, mỗi máy một kho.
 

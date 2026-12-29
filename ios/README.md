@@ -12,11 +12,11 @@ Màu và các thành phần dùng chung nằm ở `AquaIntel/Look.swift`.
 
 ## Bật máy chủ trên Mac mini (một lần)
 
-1. Cài [Tailscale](https://tailscale.com/download/mac) trên Mac mini rồi đăng nhập. iPhone không cần cài.
-2. Lấy code mới về, mở `dashboard/macos/iphone_server.command`. Nếu Tailscale hiện một link thì mở link đó, đồng ý bật Funnel, rồi chạy lại file nếu nó báo chưa xong.
+1. Lấy code mới về, mở `dashboard/macos/setup_mini.command`. File này tự cài Tailscale và bật máy chủ. iPhone không cần cài Tailscale.
+2. Đăng nhập Tailscale và đồng ý bật Funnel ở hai link nó mở ra.
 3. File này ghi `ios/Server.xcconfig`, gồm địa chỉ cố định và khóa truy cập. Nếu build app ở máy khác thì chép file sang thư mục `ios` bên đó bằng AirDrop.
 
-Máy chủ chạy nền, tự bật khi đăng nhập Mac mini, tự chạy lại nếu lỗi và giữ máy không tự ngủ khi cắm điện. Không cần mở AquaIntel, trừ khi muốn quét. Sau khi cập nhật code, mở lại `iphone_server.command` để máy chủ dùng bản mới.
+Máy chủ chạy nền, tự bật khi đăng nhập Mac mini, tự chạy lại nếu lỗi và giữ máy không tự ngủ khi cắm điện. Không cần mở AquaIntel, trừ khi muốn quét. Sau khi cập nhật code, mở lại `setup_mini.command` để máy chủ dùng bản mới.
 
 MacBook dùng chung máy chủ này, xem `../dashboard/docs/SYNC.md`.
 
@@ -34,5 +34,5 @@ Máy chủ là `../dashboard/aquaintel/door.py`, chỉ nghe trên chính Mac min
 
 Khóa nằm trong app đã build, nên đừng gửi bản app hoặc `Server.xcconfig` cho người khác. Git đã bỏ qua file này. Trong Terminal, tại thư mục `dashboard`:
 
-- Lộ khóa hoặc mất iPhone: `macos/iphone_server.command new-key`, rồi build lại app với `Server.xcconfig` mới. App cũ mất quyền ngay.
-- Tắt hẳn: `macos/iphone_server.command remove`.
+- Lộ khóa hoặc mất iPhone: `macos/setup_mini.command new-key`, rồi build lại app với `Server.xcconfig` mới. App cũ mất quyền ngay.
+- Tắt hẳn: `macos/setup_mini.command remove`.
