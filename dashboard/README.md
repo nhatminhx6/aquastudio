@@ -103,6 +103,30 @@ Mở lại **AquaIntel.app → Khách tiềm năng**. Danh sách mặc định g
 
 Tài liệu adapter: [YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list), [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list). Kiểm tra quota trên Google Cloud trước khi chạy; không có lịch chạy tự động.
 
+## Tìm mối sỉ cá
+
+Tìm trại cá, vựa cá ngoài nhóm Facebook. Hiện chạy bằng lệnh trong thư mục dashboard **trên Mac mini**, chưa có tab trong app.
+
+```
+.venv/bin/python -m aquaintel.suppliers key maps    # dán khóa Google Maps, làm một lần
+.venv/bin/python -m aquaintel.suppliers key web     # dán khóa Brave Search, làm một lần
+.venv/bin/python -m aquaintel.suppliers find        # tìm và lưu, thêm --fish "neon, pleco" để đổi loại cá
+.venv/bin/python -m aquaintel.suppliers read        # đọc trang trong và Page của các mối đã lưu, mất vài phút
+.venv/bin/python -m aquaintel.suppliers add LINK    # thêm web hoặc Page anh tự thấy, rồi chạy read
+.venv/bin/python -m aquaintel.suppliers list        # xem lại
+```
+
+- **Khóa Google Maps:** tạo trong Google Cloud Console, bật Places API (New), giới hạn khóa cho API này. **Khóa Brave Search:** tạo ở api-dashboard.search.brave.com, cần thẻ. Khóa nằm ở `.aquaintel/suppliers.json`, ngoài Git. Chưa có khóa thì lệnh chỉ đọc lại các web đã biết.
+- Mỗi lượt gọi tối đa 33 lần Google Maps và 10 lần Brave. Tool dừng ở 900 lần mỗi dịch vụ mỗi tháng, dưới mức miễn phí 1.000. Lượt chạy thử `--try` không được đếm.
+- Chỉ ghi **Có bán sỉ** khi web của họ viết vậy, kèm câu gốc. Còn lại là **Cần hỏi có sỉ không**. Lệnh `find` chỉ đọc trang chủ, `read` mới đọc trang trong.
+- **Trang trong:** `read` xem danh mục (sitemap) của web, chỉ mở trang có tên cá anh cần, tối đa 24 trang mỗi web, 6 món mỗi loại. Giá lấy từ dữ liệu web khai cho máy tìm kiếm, là **giá niêm yết, không phải giá sỉ**. Web hiện giá bằng JavaScript như HT Aquarium thì chưa đọc được.
+- **Page Facebook:** đọc kiểu khách, không đăng nhập, tối đa 10 Page mỗi lần, cách nhau 10 giây. Lấy tên, số điện thoại và ngày bài gần nhất nhìn thấy, thường chỉ thấy một bài. Facebook đòi đăng nhập thì dừng. Facebook cấm thu thập tự động khi chưa được phép, nên chạy thưa. Cần Node.js và Google Chrome, hoặc Chromium của run.command.
+- Google không cho lưu tên và địa chỉ lấy từ Maps. Nơi có web thì lưu thông tin đọc từ web. Nơi chỉ có trên Maps thì in ra lúc chạy, chỉ lưu mã địa điểm.
+- **Gom mối trùng:** web và Page có chung số điện thoại hiện thành một mối. Nơi trên Google Maps trùng số với mối đã có thì không in lại. Số xuất hiện ở hơn 5 nơi không dùng để gom. Phần gom tính lúc xem, dữ liệu gốc giữ nguyên.
+- **Ẩn mối không đáng gọi**, kèm lý do: không có số điện thoại, chỉ có Page mà không thấy bài mới hơn 6 tháng, hoặc không ghi bán sỉ và không thấy cá anh cần. Mối chưa đọc thì không ẩn. Xem đủ bằng `list --all`.
+- "Hồng mi" không ghi rõ loại được đánh dấu chưa rõ, vì có trại gọi cá kiếm koi là hồng mi.
+- Dữ liệu ở `data/suppliers.sqlite`, chưa đồng bộ sang máy khác. Chưa tự tìm Page mới trong Facebook, chỉ đọc Page có link trên web của họ hoặc anh thêm bằng `add`.
+
 ## Cần mua · tìm món anh muốn mua
 
 Tab **Cần mua** tìm bài đang bán món anh cần trong 1 đến 30 ngày qua. Có sẵn món `dàn hồ 2 tầng, dàn hồ 3 tầng`, bấm **Thêm món** cho món khác.
